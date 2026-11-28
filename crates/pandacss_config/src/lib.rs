@@ -628,6 +628,7 @@ pub enum JsxStylePropsConfig {
 pub enum JsxFramework {
     React,
     Solid,
+    SolidV2,
     Preact,
     Vue,
     Custom(String),
@@ -639,6 +640,7 @@ impl JsxFramework {
         match self {
             Self::React => "react",
             Self::Solid => "solid",
+            Self::SolidV2 => "solid-v2",
             Self::Preact => "preact",
             Self::Vue => "vue",
             Self::Custom(value) => value,
@@ -669,6 +671,7 @@ impl<'de> Deserialize<'de> for JsxFramework {
         Ok(match value.as_str() {
             "react" => Self::React,
             "solid" => Self::Solid,
+            "solid-v2" => Self::SolidV2,
             "preact" => Self::Preact,
             "vue" => Self::Vue,
             _ => Self::Custom(value),

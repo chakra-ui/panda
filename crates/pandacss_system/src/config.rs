@@ -602,7 +602,7 @@ fn class_attribute_for_framework(framework: Option<&JsxFramework>) -> &'static s
 #[must_use]
 pub fn class_attribute_for_jsx_framework(name: Option<&str>) -> &'static str {
     match name {
-        Some("solid" | "vue") => "class",
+        Some("solid" | "solid-v2" | "vue") => "class",
         _ => "className",
     }
 }
