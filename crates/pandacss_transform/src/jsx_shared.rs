@@ -153,6 +153,7 @@ pub(super) fn parse_as_property(prop: &ParsedProperty) -> Option<ElementTag> {
 }
 
 pub(super) fn resolve_element_tag(
+    system: &System,
     jsx: &ExtractedJsx,
     as_from_attributes: Option<&[ParsedAttribute]>,
     as_from_properties: Option<&[ParsedProperty]>,
@@ -189,6 +190,12 @@ pub(super) fn resolve_element_tag(
         && let Some(intrinsic) = &jsx.source.factory_intrinsic
     {
         return Some(ElementTag::Intrinsic(intrinsic.clone()));
+    }
+
+    if jsx.kind == JsxKind::Pattern
+        && let Some(element) = system.jsx_pattern_element(&jsx.name)
+    {
+        return Some(ElementTag::Intrinsic(element.to_owned()));
     }
 
     Some(ElementTag::Intrinsic("div".to_owned()))

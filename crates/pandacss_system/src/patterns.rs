@@ -24,6 +24,7 @@ struct PatternEntry {
     property_styles: Arc<FxHashMap<String, bool>>,
     default_values: Option<Arc<Literal>>,
     requires_transform: bool,
+    jsx_element: Option<Arc<str>>,
 }
 
 /// A pattern call's name and styles after `defaultValues` are applied, ready
@@ -84,6 +85,7 @@ impl PatternRegistry {
                 property_styles: Arc::new(definition.property_styles.clone()),
                 default_values,
                 requires_transform: definition.requires_transform,
+                jsx_element: definition.jsx_element.as_deref().map(Arc::from),
             };
 
             registry
@@ -146,6 +148,12 @@ impl PatternRegistry {
     #[doc(hidden)]
     pub(crate) fn resolve_name(&self, name: &str) -> Option<&str> {
         self.find(name).map(|entry| entry.base_name.as_str())
+    }
+
+    /// The element a pattern's JSX component renders (`jsxElement`), when set.
+    pub(crate) fn jsx_element(&self, name: &str) -> Option<&str> {
+        self.find(name)
+            .and_then(|entry| entry.jsx_element.as_deref())
     }
 
     #[must_use]
