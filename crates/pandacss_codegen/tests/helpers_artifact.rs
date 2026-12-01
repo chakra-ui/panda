@@ -150,23 +150,29 @@ fn ts_helpers_include_memo_and_style_serializer() {
             for (let i = 0; i < bucket.length; i++) {
               if (flatArgsEqual(args, bucket[i].args)) {
                 lastHash = hash
-                lastKey = args
+                lastKey = bucket[i].args
                 lastValue = bucket[i].out
                 hasLast = true
                 return bucket[i].out
               }
             }
           }
-          const out = fn(...args)
+          const kept = args.map((arg) => {
+            if (arg === null || typeof arg !== "object") return arg
+            const copy: Record<string, unknown> = {}
+            for (const k in arg) copy[k] = arg[k]
+            return copy
+          }) as Parameters<T>
+          const out = fn(...kept)
           if (!bucket) {
             bucket = []
             cache.set(hash, bucket)
           }
-          bucket.push({ args, out })
+          bucket.push({ args: kept, out })
           if (bucket.length > 8) bucket.shift()
           if (cache.size > 500) cache.delete(cache.keys().next().value as number)
           lastHash = hash
-          lastKey = args
+          lastKey = kept
           lastValue = out
           hasLast = true
           return out
@@ -507,23 +513,29 @@ fn js_helpers_include_memo_and_style_serializer() {
             for (let i = 0; i < bucket.length; i++) {
               if (flatArgsEqual(args, bucket[i].args)) {
                 lastHash = hash
-                lastKey = args
+                lastKey = bucket[i].args
                 lastValue = bucket[i].out
                 hasLast = true
                 return bucket[i].out
               }
             }
           }
-          const out = fn(...args)
+          const kept = args.map((arg) => {
+            if (arg === null || typeof arg !== "object") return arg
+            const copy = {}
+            for (const k in arg) copy[k] = arg[k]
+            return copy
+          })
+          const out = fn(...kept)
           if (!bucket) {
             bucket = []
             cache.set(hash, bucket)
           }
-          bucket.push({ args, out })
+          bucket.push({ args: kept, out })
           if (bucket.length > 8) bucket.shift()
           if (cache.size > 500) cache.delete(cache.keys().next().value)
           lastHash = hash
-          lastKey = args
+          lastKey = kept
           lastValue = out
           hasLast = true
           return out
