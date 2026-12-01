@@ -118,6 +118,11 @@ patternsTester.run('no-dynamic-styling', {
     { filename: 'app.tsx', code: withPatterns('css(getStyles())'), errors: [{ messageId: 'argument' }] },
     {
       filename: 'app.tsx',
+      code: withPatterns("css({ _hover: center.raw(isOpen ? { gap: '1' } : { gap: '2' }) })"),
+      errors: [{ messageId: 'value' }],
+    },
+    {
+      filename: 'app.tsx',
       code: withPatterns('const a = <styled.span display={shown} />'),
       errors: [{ messageId: 'value' }],
     },

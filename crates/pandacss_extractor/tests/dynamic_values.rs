@@ -168,6 +168,31 @@ fn skips_values_that_are_panda_raw_calls() {
 }
 
 #[test]
+fn skips_pattern_raw_calls_nested_under_a_condition() {
+    let source = indoc! {r"
+        import { css, cva } from '@panda/css';
+        import { center } from '@panda/patterns';
+        css({ _hover: center.raw() });
+        cva({ base: { md: center.raw({ gap: '4' }) } });
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &panda_config()), @"");
+}
+
+#[test]
+fn reports_pattern_raw_calls_whose_props_branch_at_runtime() {
+    let source = indoc! {r"
+        import { css } from '@panda/css';
+        import { center } from '@panda/patterns';
+        css(center.raw(isOpen ? { gap: '1' } : { gap: '2' }));
+        css({ _hover: center.raw(isOpen ? { gap: '1' } : { gap: '2' }) });
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &panda_config()), @"
+    value  `center.raw(isOpen ? { gap: '1' } : { gap: '2' })`
+    value _hover `center.raw(isOpen ? { gap: '1' } : { gap: '2' })`
+    ");
+}
+
+#[test]
 fn recipe_and_token_arguments_are_not_style_values() {
     let source = indoc! {r"
         import { button } from '@panda/recipes';
