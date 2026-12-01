@@ -192,6 +192,7 @@ pub(crate) struct PatternDefinition {
     pub(crate) property_styles: FxHashMap<String, bool>,
     pub(crate) default_values: Option<Literal>,
     pub(crate) requires_transform: bool,
+    pub(crate) jsx_element: Option<String>,
     strict: bool,
     blocklist: Vec<String>,
 }
@@ -275,6 +276,11 @@ fn pattern_definitions_from_config(
                     .as_ref()
                     .and_then(non_callback_literal_from_json),
                 requires_transform: config.transform.is_some(),
+                jsx_element: config
+                    .extra
+                    .get("jsxElement")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned),
                 strict: config.strict,
                 blocklist: config.blocklist.clone(),
             })

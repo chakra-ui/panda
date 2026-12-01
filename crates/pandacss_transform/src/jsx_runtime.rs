@@ -73,7 +73,7 @@ pub(super) fn rewrites_for_jsx_runtime_call(
     {
         return Vec::new();
     }
-    let Some(tag) = resolve_element_tag(jsx, None, Some(&props.properties)) else {
+    let Some(tag) = resolve_element_tag(system, jsx, None, Some(&props.properties)) else {
         return Vec::new();
     };
     let Some(class_name) = plan_class_name(

@@ -96,6 +96,63 @@ fn rewrites_pattern_jsx_element_to_intrinsic_tag() {
     assert_snapshot!(output.code, @r#"export const El = () => <div className="gap_3">hi</div>;"#);
 }
 
+fn link_overlay_project() -> Project {
+    Project::new(
+        System::new(create_config(json!({
+            "jsxFramework": "react",
+            "utilities": { "color": {} },
+            "patterns": {
+                "linkOverlay": { "jsxElement": "a", "properties": {} }
+            }
+        })))
+        .expect("config"),
+    )
+}
+
+#[test]
+fn rewrites_pattern_jsx_element_to_its_jsx_element() {
+    let source = indoc! {r#"
+        import { LinkOverlay } from '@panda/jsx';
+        export const A = () => <LinkOverlay href="/x" color="red">hi</LinkOverlay>;
+        export const B = () => <LinkOverlay href="/y" color="red" />;
+    "#};
+
+    let output = transform_with_project(&link_overlay_project(), "src/link.tsx", source);
+
+    assert_snapshot!(output.code, @r#"
+    export const A = () => <a href="/x" className="color_red">hi</a>;
+    export const B = () => <a href="/y" className="color_red" />;
+    "#);
+}
+
+#[test]
+fn rewrites_pattern_jsx_runtime_call_to_its_jsx_element() {
+    let source = indoc! {r#"
+        import { jsx } from 'react/jsx-runtime';
+        import { LinkOverlay } from '@panda/jsx';
+        export const A = () => jsx(LinkOverlay, { href: '/x', color: 'red', children: 'hi' });
+    "#};
+
+    let output = transform_with_project(&link_overlay_project(), "src/link.tsx", source);
+
+    assert_snapshot!(output.code, @"
+    import { jsx } from 'react/jsx-runtime';
+    export const A = () => jsx('a', { href: '/x', children: 'hi', className: 'color_red' });
+    ");
+}
+
+#[test]
+fn as_prop_overrides_pattern_jsx_element() {
+    let source = indoc! {r#"
+        import { LinkOverlay } from '@panda/jsx';
+        export const A = () => <LinkOverlay as="span" color="red">hi</LinkOverlay>;
+    "#};
+
+    let output = transform_with_project(&link_overlay_project(), "src/link.tsx", source);
+
+    assert_snapshot!(output.code, @r#"export const A = () => <span className="color_red">hi</span>;"#);
+}
+
 #[test]
 fn leaves_pattern_call_with_dynamic_value_unchanged() {
     let source = indoc! {r#"

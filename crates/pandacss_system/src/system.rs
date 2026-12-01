@@ -266,6 +266,12 @@ impl System {
         self.patterns.resolve_name(jsx_name)
     }
 
+    /// The element a pattern's JSX tag renders, when the pattern sets `jsxElement`.
+    #[must_use]
+    pub fn jsx_pattern_element(&self, jsx_name: &str) -> Option<&str> {
+        self.patterns.jsx_element(jsx_name)
+    }
+
     /// Variant prop names of the config recipes a JSX tag renders.
     #[must_use]
     pub fn jsx_recipe_variant_props(&self, jsx_name: &str) -> FxHashSet<&str> {

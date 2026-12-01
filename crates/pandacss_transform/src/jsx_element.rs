@@ -84,7 +84,7 @@ pub(super) fn rewrites_for_jsx_opening_element(
     ) else {
         return Vec::new();
     };
-    let Some(tag) = resolve_element_tag(jsx, Some(&parsed.attributes), None) else {
+    let Some(tag) = resolve_element_tag(system, jsx, Some(&parsed.attributes), None) else {
         return Vec::new();
     };
 
