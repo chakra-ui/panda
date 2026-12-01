@@ -405,16 +405,27 @@ impl Extractor<'_, '_, '_> {
     fn collect_dynamic_values(
         &mut self,
         category: MatchCategory,
+        raw: bool,
         call: &CallExpression<'_>,
         style_args: &[Option<StyleTree>],
     ) {
         if let Some(verbose) = self.verbose.as_deref_mut() {
+            let reported_before = verbose.dynamic_style_values.len();
             dynamic_values::collect_call(
                 category,
                 &call.arguments,
                 style_args,
                 &mut verbose.dynamic_style_values,
             );
+            let reports_own_values = verbose.dynamic_style_values.len() > reported_before;
+            // A pattern only folds into the enclosing style when its props are static.
+            let folds = category != MatchCategory::Pattern
+                || style_args
+                    .iter()
+                    .all(|tree| tree.as_ref().is_some_and(StyleTree::is_static));
+            if raw && (folds || reports_own_values) {
+                verbose.raw_call_spans.push(span_from_oxc(call.span));
+            }
         }
     }
 }
@@ -465,7 +476,7 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
                 .iter()
                 .map(|arg| argument_to_style_tree(arg, resolver))
                 .collect();
-            self.collect_dynamic_values(category, call, &style_args);
+            self.collect_dynamic_values(category, raw, call, &style_args);
             let retain = self.retain_transform_facts;
             let retention = if retain {
                 ProjectionRetention::Retain
