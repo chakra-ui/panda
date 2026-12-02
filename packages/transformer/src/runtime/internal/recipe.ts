@@ -115,7 +115,12 @@ export function attachRecipe<F extends (props?: Props) => any, C extends object>
     splitVariantProps: (props: Props) => {
       const variantProps: Props = {}
       const restProps: Props = {}
-      for (const key in props) (variantKeys.includes(key) ? variantProps : restProps)[key] = props[key]
+      for (const key of Object.keys(props)) {
+        const target = variantKeys.includes(key) ? variantProps : restProps
+        const desc = Object.getOwnPropertyDescriptor(props, key)
+        if (desc?.get || desc?.set) Object.defineProperty(target, key, desc)
+        else target[key] = props[key]
+      }
       return [variantProps, restProps] as const
     },
   })
