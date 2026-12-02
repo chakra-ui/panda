@@ -36,16 +36,19 @@ pub(super) fn module(ctx: CodegenContext<'_>, name: &str, pattern: &PatternConfi
     }
 
     let style = &meta.raw_name;
-    let props = &meta.props_name;
     let merged = match mode {
         JsxStylePropsConfig::All => {
-            format!("merge(() => {style}(patternProps() as {props}), restProps)")
+            format!(
+                "merge(() => {style}(patternProps() as Parameters<typeof {style}>[0]) as Record<string, unknown>, restProps)"
+            )
         }
         JsxStylePropsConfig::Minimal => format!(
-            "merge(restProps, () => ({{ css: mergeCss({style}(patternProps() as {props}), props.css) }}))"
+            "merge(restProps, () => ({{ css: mergeCss({style}(patternProps() as Parameters<typeof {style}>[0]), props.css) }}))"
         ),
         JsxStylePropsConfig::None => {
-            format!("merge(restProps, () => ({{ css: {style}(patternProps() as {props}) }}))")
+            format!(
+                "merge(restProps, () => ({{ css: {style}(patternProps() as Parameters<typeof {style}>[0]) }}))"
+            )
         }
     };
 
@@ -54,7 +57,7 @@ pub(super) fn module(ctx: CodegenContext<'_>, name: &str, pattern: &PatternConfi
 
 const {jsx_name}Keys = {keys} as const
 
-export const {jsx_name}: Component<{component_props}> = /* @__PURE__ */ function {jsx_name}(props: {component_props}) {{
+export const {jsx_name}: Component<{component_props}> = function {jsx_name}(props: {component_props}) {{
   const restProps = omit(props, ...{jsx_name}Keys)
   const patternProps = () => {{
     const picked: Record<string, unknown> = {{}}

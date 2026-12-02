@@ -69,6 +69,7 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
             ],
             "solid-js",
         ))
+        .with_import(value_import(&["Dynamic"], "@solidjs/web"))
         .with_import(value_import(
             &css_imports,
             &ctx.runtime_import(RuntimeImport::CssIndex, "../css/index"),
@@ -260,7 +261,8 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   }
 
   const resolveSlots = (props: Props) => {
-    const [variantProps] = slotRecipeFn.splitVariantProps(props)
+    const variantProps: Props = {}
+    for (const key of slotRecipeFn.variantKeys) if (props[key] !== undefined) variantProps[key] = props[key]
     const styles = isConfigRecipe ? slotRecipeFn(variantProps) : slotRecipeFn.raw(variantProps)
     if (!isConfigRecipe) {
       styles._classNameMap = slotRecipeFn.classNameMap
@@ -283,8 +285,9 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
         value: resolvedSlots,
         get children() {
           return createComponent(
-            Component as Component<Props>,
+            Dynamic,
             merge(() => withDefaults(defaultProps() ?? {}, propsWithoutChildren), {
+              component: Component,
               get children() {
                 return props.children ?? defaultProps()?.children
               },

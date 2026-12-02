@@ -344,3 +344,36 @@ fn solid_v2_emits_no_solid_1_apis() {
     let jsx = file(artifact(&artifacts, ArtifactId::Types), "types/jsx.d.ts");
     assert!(jsx.contains("= Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>"));
 }
+
+#[test]
+fn solid_v2_slot_context_reads_variants_through_props() {
+    let artifacts = ArtifactGraph.generate_all(
+        CodegenContext::config_only(&config("solid-v2")),
+        GenerateOptions::default(),
+    );
+    let context = file(
+        artifact(&artifacts, ArtifactId::JsxCreateSlotRecipeContext),
+        "jsx/create-slot-recipe-context.mjs",
+    );
+
+    assert!(!context.contains("splitVariantProps(props)"));
+    assert!(context.contains("variantProps[key] = props[key]"));
+    assert!(context.contains("import { Dynamic } from '@solidjs/web';"));
+    assert!(!context.contains("Component as Component<Props>"));
+    assert!(context.contains("component: Component,"));
+}
+
+#[test]
+fn solid_v2_pattern_components_have_no_misplaced_pure_annotation() {
+    let artifacts = ArtifactGraph.generate_all(
+        CodegenContext::config_only(&config("solid-v2")),
+        GenerateOptions::default(),
+    );
+    let stack = file(
+        artifact(&artifacts, ArtifactId::JsxPatterns),
+        "jsx/stack.mjs",
+    );
+
+    assert!(stack.contains("export const Stack = function Stack(props)"));
+    assert!(!stack.contains("/* @__PURE__ */ function"));
+}
