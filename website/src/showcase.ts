@@ -13,6 +13,12 @@ export const showcases: Showcase[] = [
     image: '/showcase/zillow.png'
   },
   {
+    name: 'Trulia',
+    description: 'Home listings with neighborhood insights from locals',
+    url: 'https://www.trulia.com/',
+    image: '/showcase/trulia.png'
+  },
+  {
     name: 'Sanity Studio',
     description: 'Customizable editing environment for structured content',
     url: 'https://www.sanity.io/studio',
