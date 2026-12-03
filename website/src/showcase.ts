@@ -7,16 +7,28 @@ export interface Showcase {
 
 export const showcases: Showcase[] = [
   {
-    name: 'CoinMarketCap',
-    description: 'Leading crypto data platform',
-    url: 'https://coinmarketcap.com/',
-    image: '/showcase/coinmarketcap.png'
+    name: 'Zillow',
+    description: 'Real estate marketplace for buying, renting and selling homes',
+    url: 'https://www.zillow.com/',
+    image: '/showcase/zillow.png'
   },
   {
-    name: 'Contra',
-    description: 'The professional network for independents',
-    url: 'https://contra.com/?view=projects',
-    image: '/showcase/contra.png'
+    name: 'Sanity Studio',
+    description: 'Customizable editing environment for structured content',
+    url: 'https://www.sanity.io/studio',
+    image: '/showcase/sanity.png'
+  },
+  {
+    name: 'Fresha',
+    description: 'Booking platform for salons, spas and wellness',
+    url: 'https://www.fresha.com/',
+    image: '/showcase/fresha.png'
+  },
+  {
+    name: 'Serendie (Mitsubishi Electric)',
+    description: 'Design system for Mitsubishi Electric products',
+    url: 'https://serendie.design/',
+    image: '/showcase/serendie.png'
   },
   {
     name: 'Brilliant',
@@ -25,16 +37,28 @@ export const showcases: Showcase[] = [
     image: '/showcase/brilliant.png'
   },
   {
-    name: 'Magic Labs',
-    description: 'Web3 Wallet Infrastructure',
-    url: 'https://magic.link/',
-    image: '/showcase/magic-labs.png'
+    name: 'Contra',
+    description: 'The professional network for independents',
+    url: 'https://contra.com/?view=projects',
+    image: '/showcase/contra.png'
   },
   {
-    name: 'Ark UI',
-    description: 'A library of unstyled components',
-    url: 'https://ark-ui.com/',
-    image: '/showcase/ark-ui.png'
+    name: 'Tourlane',
+    description: 'Tailor-made vacations planned with travel experts',
+    url: 'https://www.tourlane.com/',
+    image: '/showcase/tourlane.png'
+  },
+  {
+    name: 'NDLA',
+    description: 'Open learning resources for Norwegian upper secondary schools',
+    url: 'https://ndla.no/',
+    image: '/showcase/ndla.png'
+  },
+  {
+    name: 'Republik',
+    description: 'Reader-funded Swiss digital magazine',
+    url: 'https://www.republik.ch/',
+    image: '/showcase/republik.png'
   },
   {
     name: 'Visio (French Government)',
@@ -43,17 +67,22 @@ export const showcases: Showcase[] = [
     image: '/showcase/visio.png'
   },
   {
-    name: 'Panda Mastery',
-    description: 'An advanced course to learn Panda CSS',
-    url: 'https://www.pandamastery.com/',
-    image: '/showcase/panda-mastery.png'
+    name: 'Leather',
+    description: 'Bitcoin wallet for your browser and phone',
+    url: 'https://leather.io/',
+    image: '/showcase/leather.png'
   },
-
   {
-    name: 'Liquity',
-    description: 'Decentralized protocol for interest-free loans',
-    url: 'https://liquity.app/',
-    image: '/showcase/liquity.png'
+    name: 'Beam',
+    description: 'Building and funding frontier technology',
+    url: 'https://onbeam.com/',
+    image: '/showcase/beam.png'
+  },
+  {
+    name: 'Ark UI',
+    description: 'A library of unstyled components',
+    url: 'https://ark-ui.com/',
+    image: '/showcase/ark-ui.png'
   },
   {
     name: 'Park UI',
@@ -62,10 +91,16 @@ export const showcases: Showcase[] = [
     image: '/showcase/park-ui.png'
   },
   {
-    name: 'Porto',
-    description: 'Decentralized authentication',
-    url: 'https://porto.sh/',
-    image: '/showcase/porto.png'
+    name: 'Liquity',
+    description: 'Decentralized protocol for interest-free loans',
+    url: 'https://liquity.app/',
+    image: '/showcase/liquity.png'
+  },
+  {
+    name: 'Panda Mastery',
+    description: 'An advanced course to learn Panda CSS',
+    url: 'https://www.pandamastery.com/',
+    image: '/showcase/panda-mastery.png'
   },
   {
     name: 'Cool Contrast',
