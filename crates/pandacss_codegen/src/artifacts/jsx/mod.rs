@@ -11,6 +11,9 @@ mod react_recipe_context;
 mod solid_jsx;
 mod solid_pattern_jsx;
 mod solid_recipe_context;
+mod solid_v2_jsx;
+mod solid_v2_pattern_jsx;
+mod solid_v2_recipe_context;
 mod vue_jsx;
 mod vue_pattern_jsx;
 mod vue_recipe_context;
@@ -181,10 +184,12 @@ fn context_files(
     stem: &str,
     module: fn(CodegenContext<'_>) -> Module,
 ) -> Vec<ArtifactFile> {
-    if !matches!(
-        ctx.config.jsx_framework.as_ref(),
-        Some(JsxFramework::React | JsxFramework::Preact | JsxFramework::Solid | JsxFramework::Vue)
-    ) {
+    if !ctx
+        .config
+        .jsx_framework
+        .as_ref()
+        .is_some_and(JsxFramework::is_known)
+    {
         return Vec::new();
     }
 
@@ -240,6 +245,7 @@ fn pattern_files(
             Some(JsxFramework::React) => react_pattern_jsx::module(ctx, name, pattern),
             Some(JsxFramework::Preact) => preact_pattern_jsx::module(ctx, name, pattern),
             Some(JsxFramework::Solid) => solid_pattern_jsx::module(ctx, name, pattern),
+            Some(JsxFramework::SolidV2) => solid_v2_pattern_jsx::module(ctx, name, pattern),
             Some(JsxFramework::Vue) => vue_pattern_jsx::module(ctx, name, pattern),
             _ => Module::new(),
         };
@@ -257,17 +263,17 @@ fn pattern_files(
 }
 
 fn has_jsx_framework(ctx: CodegenContext<'_>) -> bool {
-    matches!(
-        ctx.config.jsx_framework.as_ref(),
-        Some(JsxFramework::React | JsxFramework::Preact | JsxFramework::Solid | JsxFramework::Vue)
-    )
+    ctx.config
+        .jsx_framework
+        .as_ref()
+        .is_some_and(JsxFramework::is_known)
 }
 
 fn has_context_framework(ctx: CodegenContext<'_>) -> bool {
-    matches!(
-        ctx.config.jsx_framework.as_ref(),
-        Some(JsxFramework::React | JsxFramework::Preact | JsxFramework::Solid | JsxFramework::Vue)
-    )
+    ctx.config
+        .jsx_framework
+        .as_ref()
+        .is_some_and(JsxFramework::is_known)
 }
 
 pub(super) fn style_props(ctx: CodegenContext<'_>) -> JsxStylePropsConfig {
@@ -355,6 +361,7 @@ fn factory_module(ctx: CodegenContext<'_>) -> Module {
         Some(JsxFramework::React) => react_jsx::module(ctx, &factory, &component, &upper),
         Some(JsxFramework::Preact) => preact_jsx::module(ctx, &factory, &component, &upper),
         Some(JsxFramework::Solid) => solid_jsx::module(ctx, &factory, &component, &upper),
+        Some(JsxFramework::SolidV2) => solid_v2_jsx::module(ctx, &factory, &component, &upper),
         Some(JsxFramework::Vue) => vue_jsx::module(ctx, &factory, &component, &upper),
         _ => Module::new(),
     }
@@ -365,6 +372,7 @@ fn recipe_context_module(ctx: CodegenContext<'_>) -> Module {
         Some(JsxFramework::React) => react_recipe_context::recipe_module(ctx),
         Some(JsxFramework::Preact) => preact_recipe_context::recipe_module(ctx),
         Some(JsxFramework::Solid) => solid_recipe_context::recipe_module(ctx),
+        Some(JsxFramework::SolidV2) => solid_v2_recipe_context::recipe_module(ctx),
         Some(JsxFramework::Vue) => vue_recipe_context::recipe_module(ctx),
         _ => Module::new(),
     }
@@ -375,6 +383,7 @@ fn slot_recipe_context_module(ctx: CodegenContext<'_>) -> Module {
         Some(JsxFramework::React) => react_recipe_context::slot_recipe_module(ctx),
         Some(JsxFramework::Preact) => preact_recipe_context::slot_recipe_module(ctx),
         Some(JsxFramework::Solid) => solid_recipe_context::slot_recipe_module(ctx),
+        Some(JsxFramework::SolidV2) => solid_v2_recipe_context::slot_recipe_module(ctx),
         Some(JsxFramework::Vue) => vue_recipe_context::slot_recipe_module(ctx),
         _ => Module::new(),
     }

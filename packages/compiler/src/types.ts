@@ -56,7 +56,7 @@ export interface Matcher {
   names?: string[]
 }
 
-export type JsxFramework = 'react' | 'solid' | 'preact' | 'vue' | (string & {})
+export type JsxFramework = 'react' | 'solid' | 'solid-v2' | 'preact' | 'vue' | (string & {})
 
 export interface Matchers {
   css: Matcher
