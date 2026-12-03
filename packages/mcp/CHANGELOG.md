@@ -1,5 +1,18 @@
 # @pandacss/mcp
 
+## 2.6.1
+
+### Patch Changes
+
+- ed0d9e8: `get_recipes` now returns each recipe's `description` and `defaultVariants`, and filtering by `name` returns
+  only that recipe.
+- Updated dependencies [ed0d9e8]
+- Updated dependencies [b54d2a9]
+- Updated dependencies [a04b413]
+- Updated dependencies [a04b413]
+- Updated dependencies [e9b1280]
+  - @pandacss/compiler@2.6.1
+
 ## 2.6.0
 
 ### Patch Changes

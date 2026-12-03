@@ -1,5 +1,21 @@
 # @pandacss/compiler
 
+## 2.6.1
+
+### Patch Changes
+
+- ed0d9e8: `get_recipes` now returns each recipe's `description` and `defaultVariants`, and filtering by `name` returns
+  only that recipe.
+- b54d2a9: Fixed Solid components made with `styled()` and a recipe staying in memory after they unmount.
+- a04b413: Fix `no-dynamic-styling` reporting `pattern.raw()` calls used as a whole style.
+- a04b413: Fix `no-dynamic-styling` reporting values whose property `staticCss` covers with `['*']`.
+- e9b1280: Source transforms now render a pattern component as its `jsxElement`. `<LinkOverlay href="/x">` becomes an
+  `a` instead of a `div`, and your own patterns keep the element you set.
+- Updated dependencies [af5cf02]
+  - @pandacss/compiler-shared@2.6.1
+  - @pandacss/config@2.6.1
+  - @pandacss/types@2.6.1
+
 ## 2.6.0
 
 ### Minor Changes
