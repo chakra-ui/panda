@@ -18,8 +18,8 @@ export const metadata: Metadata = pageSeo({
   category: 'Showcase'
 })
 
-const mediaCover = css({ objectFit: 'cover' })
-const mediaTall = css({ aspectRatio: '3 / 2' })
+const mediaCover = css({ objectFit: 'cover', objectPosition: 'top' })
+const mediaFrame = css({ aspectRatio: '3 / 2' })
 
 const cardStyles = css({
   display: 'flex',
@@ -50,20 +50,26 @@ function ShowcaseCard(props: { data: Showcase }) {
       rel="noopener noreferrer"
       className={cardStyles}
     >
-      <Box
-        position="relative"
-        w="full"
-        bg="bg.subtle"
-        overflow="hidden"
-        className={mediaTall}
-      >
-        <Image
-          src={data.image}
-          alt={`The ${data.name} website, built with Panda CSS`}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className={mediaCover}
-        />
+      <Box bg="bg.muted" pt="5" px="5">
+        <Box
+          position="relative"
+          w="full"
+          overflow="hidden"
+          roundedTop="md"
+          borderWidth="1px"
+          borderBottomWidth="0"
+          borderColor="border"
+          shadow="sm"
+          className={mediaFrame}
+        >
+          <Image
+            src={data.image}
+            alt={`The ${data.name} website, built with Panda CSS`}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className={mediaCover}
+          />
+        </Box>
       </Box>
       <Box
         display="flex"
