@@ -51,7 +51,7 @@
     "happy-dom": "20.14.0",
     "husky": "9.1.7",
     "lint-staged": "16.2.7",
-    "rimraf": "5.0.10",
+    "rimraf": "6.1.4",
     "tsup": "8.5.1",
     "tsx": "4.20.6",
     "typescript": "6.0.3",
