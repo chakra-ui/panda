@@ -54,7 +54,7 @@
     "citty": "0.2.2",
     "fflate": "0.8.3",
     "picocolors": "1.1.1",
-    "string-width": "7.2.0"
+    "string-width": "9.0.0"
   },
   "devDependencies": {
     "preact": "10.27.3",
