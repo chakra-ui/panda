@@ -1,23 +1,36 @@
-import { isAbsolute } from 'node:path'
+import { dirname, isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'rolldown'
 
+const scriptFileRe = /\.[cm]?[jt]sx?$/
+
+const importMetaNames = {
+  url: '__panda_import_meta_url',
+  dirname: '__panda_import_meta_dirname',
+  filename: '__panda_import_meta_filename',
+}
+
 /**
- * Replace `import.meta.url` in each bundled module with its source file URL, so
- * the resolved config sees the real path rather than the bundle output's.
+ * Point `import.meta.url`, `import.meta.dirname` and `import.meta.filename` in each bundled module at its source
+ * file, so the resolved config sees the real path rather than the bundle output's.
  */
-export function importMetaUrlPlugin() {
+export function importMetaPlugin(): Plugin {
   return {
-    name: 'panda-import-meta-url',
-    async transform(code: string, id: string) {
-      if (!isAbsolute(id) || !code.includes('import.meta.url')) return
-
-      const { replaceImportMetaUrl } = await import('./import-meta-url')
-      const replacement = JSON.stringify(pathToFileURL(id).href)
-      const patched = replaceImportMetaUrl(code, replacement)
-      if (patched === code) return
-
-      return { code: patched, map: null }
+    name: 'panda-import-meta',
+    options(options) {
+      const define = Object.fromEntries(
+        Object.entries(importMetaNames).map(([key, name]) => [`import.meta.${key}`, name]),
+      )
+      return { ...options, transform: { ...options.transform, define: { ...define, ...options.transform?.define } } }
+    },
+    transform(code, id) {
+      if (!isAbsolute(id) || !scriptFileRe.test(id) || !code.includes('import.meta')) return
+      const values = { url: pathToFileURL(id).href, dirname: dirname(id), filename: id }
+      const declarations = Object.entries(importMetaNames)
+        .map(([key, name]) => `const ${name} = ${JSON.stringify(values[key as keyof typeof values])};`)
+        .join(' ')
+      const hashbang = /^#!.*\n?/.exec(code)?.[0] ?? ''
+      return { code: `${hashbang}${declarations} ${code.slice(hashbang.length)}`, map: null }
     },
   }
 }

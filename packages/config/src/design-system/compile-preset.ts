@@ -1,5 +1,5 @@
 import { builtinModules } from 'node:module'
-import { importMetaUrlPlugin } from '../bundle-plugins'
+import { importMetaPlugin } from '../bundle-plugins'
 import { PandaError } from '../error'
 import { errorMessage } from '../shared'
 
@@ -27,7 +27,7 @@ export async function compilePreset(options: CompilePresetOptions): Promise<Comp
     platform: 'node',
     external: (id) => nodeBuiltins.has(id),
     treeshake: true,
-    plugins: [importMetaUrlPlugin(), presetEntryPlugin(configPath)],
+    plugins: [importMetaPlugin(), presetEntryPlugin(configPath)],
   })
 
   let chunks: Awaited<ReturnType<typeof build.generate>>

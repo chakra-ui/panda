@@ -978,6 +978,25 @@ describe('loadConfig module loading', () => {
     expect((result.config.theme as any).tokens.colors.nested).toEqual({ value: '#123' })
   })
 
+  test('resolves import.meta.dirname and import.meta.filename to the config file location', async () => {
+    const result = await loadTempConfig(
+      {
+        'config/token.json': JSON.stringify({ value: '#456' }),
+        'config/panda.config.ts': `import { readFileSync } from 'node:fs'
+        import { basename, join } from 'node:path'
+        const token: string = JSON.parse(readFileSync(join(import.meta.dirname, 'token.json'), 'utf8')).value
+        export default {
+          outdir: 'styled-system',
+          theme: { tokens: { colors: { nested: { value: token }, file: { value: basename(import.meta.filename) } } } },
+        }`,
+      },
+      { file: 'config/panda.config.ts' },
+    )
+
+    expect((result.config.theme as any).tokens.colors.nested).toEqual({ value: '#456' })
+    expect((result.config.theme as any).tokens.colors.file).toEqual({ value: 'panda.config.ts' })
+  })
+
   test('does not rewrite import.meta.url inside string literals', async () => {
     const result = await loadTempConfig({
       'panda.config.ts': `export default {
