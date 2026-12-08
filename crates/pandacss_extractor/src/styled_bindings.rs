@@ -36,6 +36,10 @@ pub(crate) struct StyledBinding {
 }
 
 impl StyledBinding {
+    pub(crate) fn has_styles(&self) -> bool {
+        !self.base.is_empty() || !self.default_props.is_empty()
+    }
+
     /// `base` then `defaultProps`, the precedence the runtime factory applies.
     pub(crate) fn composed_base(&self) -> Vec<(String, StyleTree)> {
         let mut composed = self.base.clone();

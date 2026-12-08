@@ -225,7 +225,10 @@ fn partial_fold_rewrite(
     pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<Rewrite> {
     let solid_class = system.jsx_framework() == Some(&JsxFramework::SolidV2);
-    if jsx.kind != JsxKind::Factory || (!solid_class && helper_cx == HelperCxMode::False) {
+    if jsx.kind != JsxKind::Factory
+        || jsx.source.styled_base
+        || (!solid_class && helper_cx == HelperCxMode::False)
+    {
         return None;
     }
     let extractor = system.extractor_config();

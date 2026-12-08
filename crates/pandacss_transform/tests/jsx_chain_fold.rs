@@ -199,6 +199,42 @@ fn variants_block_the_chain_fold() {
 }
 
 #[test]
+fn a_props_spread_into_a_chain_keeps_the_base_overridable() {
+    let source = indoc! {r#"
+        import { styled } from '@panda/jsx';
+        const StyledText = styled('p', { base: { color: 'red' } });
+        export const WrappedText = (props) => <StyledText {...props} />;
+        export const SmallText = (props) => <StyledText {...props} fontSize="sm" />;
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert_snapshot!(output.code, @r#"
+    import { styled } from '@panda/jsx';
+    const StyledText = /* @__PURE__ */ styled('p', { base: { color: 'red' } });
+    export const WrappedText = (props) => <StyledText {...props} />;
+    export const SmallText = (props) => <StyledText {...props} fontSize="sm" />;
+    "#);
+}
+
+#[test]
+fn a_props_spread_into_a_chain_keeps_default_props_overridable() {
+    let source = indoc! {r#"
+        import { styled } from '@panda/jsx';
+        const StyledText = styled('p', {}, { defaultProps: { color: 'red' } });
+        export const WrappedText = (props) => <StyledText {...props} />;
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert_snapshot!(output.code, @r#"
+    import { styled } from '@panda/jsx';
+    const StyledText = /* @__PURE__ */ styled('p', {}, { defaultProps: { color: 'red' } });
+    export const WrappedText = (props) => <StyledText {...props} />;
+    "#);
+}
+
+#[test]
 fn a_local_binding_shadowing_a_folded_chain_is_left_alone() {
     // The inner `Button` is an ordinary component, so folding it to the outer
     // chain's `<button>` would render the wrong element with the wrong styles.
