@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -491,6 +500,29 @@ describe('@pandacss/vite with sources outside the root', () => {
     root = fixture.root
     server = await startServer(fixture.app)
     await waitForCss(server, 'chartreuse')
+
+    const created = join(fixture.ui, 'Created.tsx')
+    writeFileSync(created, EXTRA(`{ color: 'peru' }`))
+    server.watcher.emit('add', created)
+
+    expect(await waitForCss(server, 'peru')).toContain('peru')
+  })
+
+  it('watches a package included through a node_modules symlink by its real path', async () => {
+    const fixture = createMonorepoFixture(() => `'./node_modules/@acme/ui/**/*.tsx'`)
+    root = fixture.root
+    mkdirSync(join(fixture.app, 'node_modules', '@acme'), { recursive: true })
+    symlinkSync(fixture.ui, join(fixture.app, 'node_modules', '@acme', 'ui'))
+    server = await startServer(fixture.app)
+    const watched: string[] = []
+    const add = server.watcher.add.bind(server.watcher)
+    server.watcher.add = (paths) => {
+      watched.push(...[paths].flat())
+      return add(paths)
+    }
+    await waitForCss(server, 'chartreuse')
+
+    expect(watched).toContain(fixture.ui)
 
     const created = join(fixture.ui, 'Created.tsx')
     writeFileSync(created, EXTRA(`{ color: 'peru' }`))

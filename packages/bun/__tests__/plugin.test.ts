@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -373,13 +373,21 @@ describe('@pandacss/bun in Bun.build', () => {
     await expectSiblingPackageRefresh((root) => JSON.stringify(join(root, 'packages/ui/src/**/*.ts')))
   })
 
-  async function expectSiblingPackageRefresh(include: (root: string) => string) {
+  it('refreshes the stylesheet for edits and new files in a package included through a node_modules symlink', async () => {
+    await expectSiblingPackageRefresh(() => `'./node_modules/@acme/ui/src/**/*.ts'`, true)
+  })
+
+  async function expectSiblingPackageRefresh(include: (root: string) => string, linked = false) {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'panda-bun-monorepo-')))
     dir = root
     const cwd = join(root, 'apps/demo')
     const ui = join(root, 'packages/ui/src')
     mkdirSync(join(cwd, 'src'), { recursive: true })
     mkdirSync(ui, { recursive: true })
+    if (linked) {
+      mkdirSync(join(cwd, 'node_modules/@acme'), { recursive: true })
+      symlinkSync(join(root, 'packages/ui'), join(cwd, 'node_modules/@acme/ui'))
+    }
     const card = (padding: string) =>
       `import { css } from '@panda/css'\nexport const cls = css({ padding: '${padding}' })\n`
     writeFileSync(

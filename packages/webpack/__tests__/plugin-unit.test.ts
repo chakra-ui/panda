@@ -99,6 +99,7 @@ describe('@pandacss/webpack design-system watch', () => {
 
     vi.doMock('@pandacss/compiler', () => ({
       createNodeDriver: vi.fn(async () => driver),
+      resolveWatchPath: (path: string) => path,
     }))
     vi.doMock('@pandacss/transformer', () => ({
       pandaTransformer: {
@@ -119,6 +120,7 @@ describe('@pandacss/webpack design-system watch', () => {
 
     vi.doMock('@pandacss/compiler', () => ({
       createNodeDriver: vi.fn(async () => driver),
+      resolveWatchPath: (path: string) => path,
     }))
     vi.doMock('@pandacss/transformer', () => ({
       pandaTransformer: {
@@ -140,6 +142,7 @@ describe('@pandacss/webpack design-system watch', () => {
 
     vi.doMock('@pandacss/compiler', () => ({
       createNodeDriver: vi.fn(async () => driver),
+      resolveWatchPath: (path: string) => path,
     }))
     vi.doMock('@pandacss/transformer', () => ({
       pandaTransformer: {
@@ -185,6 +188,7 @@ async function setupLoader() {
   const driver = createMockDriver()
   vi.doMock('@pandacss/compiler', () => ({
     createNodeDriver: vi.fn(async () => driver),
+    resolveWatchPath: (path: string) => path,
   }))
 
   const mod = await import('../src/css-loader')
@@ -197,6 +201,7 @@ async function setupPlugin() {
 
   vi.doMock('@pandacss/compiler', () => ({
     createNodeDriver: vi.fn(async () => driver),
+    resolveWatchPath: (path: string) => path,
   }))
   vi.doMock('@pandacss/transformer', () => ({
     pandaTransformer: {

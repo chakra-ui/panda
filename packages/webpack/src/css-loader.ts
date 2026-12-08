@@ -1,4 +1,4 @@
-import type { Diagnostic, Driver } from '@pandacss/compiler'
+import { resolveWatchPath, type Diagnostic, type Driver } from '@pandacss/compiler'
 import { formatDiagnostic, withDiagnosticFile } from '@pandacss/compiler-shared'
 import type { LoaderContext } from 'webpack'
 
@@ -41,10 +41,10 @@ function addPandaDependencies(
   }
 
   const watchTargets = driver.watchTargets()
-  for (const file of driver.scan()) watch(file)
+  for (const file of driver.scan()) watch(resolveWatchPath(file))
   // Lets webpack report newly created files.
   for (const dir of watchTargets.dirs) {
-    loader.addContextDependency(driver.resolvePath(dir))
+    loader.addContextDependency(resolveWatchPath(driver.resolvePath(dir)))
   }
   for (const dep of watchTargets.config) {
     watch(driver.resolvePath(dep))

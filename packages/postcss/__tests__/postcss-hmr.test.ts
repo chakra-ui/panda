@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import postcss from 'postcss'
@@ -143,6 +143,25 @@ describe('@pandacss/postcss monorepo sources outside cwd', () => {
 
     try {
       writeMonorepo(root, `'../../packages/ui/src/**/*.tsx'`)
+      const cssPath = join(cwd, 'src/index.css')
+      const result = await postcss([pandacss({ cwd })]).process(CSS_ROOT, { from: cssPath })
+
+      expect(result.messages).toContainEqual(
+        expect.objectContaining({ type: 'dir-dependency', dir: join(root, 'packages/ui/src') }),
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('watches a package included through a node_modules symlink by its real path', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'panda-postcss-monorepo-')))
+    const cwd = join(root, 'apps/demo')
+
+    try {
+      writeMonorepo(root, `'./node_modules/@acme/ui/src/**/*.tsx'`)
+      mkdirSync(join(cwd, 'node_modules/@acme'), { recursive: true })
+      symlinkSync(join(root, 'packages/ui'), join(cwd, 'node_modules/@acme/ui'))
       const cssPath = join(cwd, 'src/index.css')
       const result = await postcss([pandacss({ cwd })]).process(CSS_ROOT, { from: cssPath })
 
