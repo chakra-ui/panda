@@ -134,7 +134,7 @@ function styledFn(BaseComponent: StyledBase, recipeOrConfig: RecipeInput = {}, o
     }, children ?? combinedProps.children)
   }) as StyledComponentFn
 
-  const name = getDisplayName(DefaultElement)
+  const name = getDisplayName(DefaultElement as Parameters<typeof getDisplayName>[0])
   __COMPONENT__.displayName = `__FACTORY__.${name}`
   __COMPONENT__.__cva__ = composedRecipeFn
   __COMPONENT__.__base__ = DefaultElement

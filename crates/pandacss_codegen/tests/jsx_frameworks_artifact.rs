@@ -439,3 +439,43 @@ fn solid_v2_pattern_components_have_no_misplaced_pure_annotation() {
     assert!(stack.contains("export const Stack = function Stack(props)"));
     assert!(!stack.contains("/* @__PURE__ */ function"));
 }
+
+#[test]
+fn ts_recipe_contexts_type_check_for_every_framework() {
+    for framework in ["react", "preact", "vue", "solid", "solid-v2"] {
+        let artifacts = ArtifactGraph.generate_all(
+            CodegenContext::config_only(&config(framework)),
+            GenerateOptions {
+                format: CodegenFormat::Ts,
+                ..GenerateOptions::default()
+            },
+        );
+        let recipe = artifact(&artifacts, ArtifactId::JsxCreateRecipeContext);
+        let slot = artifact(&artifacts, ArtifactId::JsxCreateSlotRecipeContext);
+        let helper = artifact(&artifacts, ArtifactId::JsxHelper);
+        let code = |artifact: &pandacss_codegen::Artifact| {
+            artifact
+                .files
+                .iter()
+                .map(|file| file.code.as_str())
+                .collect::<String>()
+        };
+
+        assert!(
+            code(recipe).contains("options as ContextFactoryOptions | undefined"),
+            "{framework} recipe context options cast"
+        );
+        assert!(
+            code(slot).contains("_classNameMap?: Record<string, string> | undefined"),
+            "{framework} slot styles type"
+        );
+        assert!(
+            !code(slot).contains("options as JsxFactoryOptions<Props>"),
+            "{framework} slot context options cast"
+        );
+        assert!(
+            !code(helper).contains("captureStackTrace"),
+            "{framework} helper needs @types/node"
+        );
+    }
+}
