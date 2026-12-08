@@ -84,7 +84,7 @@ fn pattern_runtime_body(
     };
 
     format!(
-        r"export const {jsx_name}: Component<{component_props}> = /* @__PURE__ */ function {jsx_name}(props: {component_props}) {{
+        r"export const {jsx_name}: Component<{component_props}> = function {jsx_name}(props: {component_props}) {{
   const [patternProps, restProps] = splitProps(props, {pattern_keys_json})
   {body}
   return createComponent({factory}[{jsx_element:?}] as Component<Record<string, unknown>>, mergedProps)

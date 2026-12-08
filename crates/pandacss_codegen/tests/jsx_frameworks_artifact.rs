@@ -231,6 +231,35 @@ fn solid_slot_recipe_context_supports_function_default_props() {
 }
 
 #[test]
+fn solid_runtime_splits_style_props_live_and_renders_root_tags() {
+    let artifacts = ArtifactGraph.generate_all(
+        CodegenContext::config_only(&config("solid")),
+        GenerateOptions::default(),
+    );
+    let factory = file(
+        artifact(&artifacts, ArtifactId::JsxFactory),
+        "jsx/factory.mjs",
+    );
+    let slot = file(
+        artifact(&artifacts, ArtifactId::JsxCreateSlotRecipeContext),
+        "jsx/create-slot-recipe-context.mjs",
+    );
+    let pattern = file(
+        artifact(&artifacts, ArtifactId::JsxPatterns),
+        "jsx/stack.mjs",
+    );
+
+    assert!(factory.contains("splitProps as splitPropsBy } from '../helpers';"));
+    assert!(factory.contains("splitPropsBy(bProps, (prop) => isCssProperty(prop))"));
+    assert!(!factory.contains("splitProps(bProps, cssPropKeys())"));
+    assert!(slot.contains("import { Dynamic, createComponent, mergeProps } from 'solid-js/web';"));
+    assert!(
+        slot.contains("createComponent(Dynamic, mergeProps(rootProps, { component: Component }))")
+    );
+    assert!(!pattern.contains("__PURE__"));
+}
+
+#[test]
 fn emits_object_jsx_factory_for_non_react_frameworks() {
     for (framework, import_marker, runtime_marker, type_marker) in [
         (

@@ -61,7 +61,7 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
     };
     let module = Module::new()
         .with_import(value_import(
-            &["createComponent", "mergeProps"],
+            &["Dynamic", "createComponent", "mergeProps"],
             "solid-js/web",
         ))
         .with_import(value_import(
@@ -278,14 +278,13 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
       return createComponent(SlotStylesContext.Provider, {
         value: resolvedSlots,
         get children() {
-          return createComponent(
-            Component as Component<Props>,
-            mergeProps(mergedProps, {
-              get children() {
-                return local.children ?? defaultProps()?.children
-              },
-            }),
-          )
+          const rootProps = mergeProps(mergedProps, {
+            get children() {
+              return local.children ?? defaultProps()?.children
+            },
+          })
+          if (typeof Component !== 'string') return createComponent(Component as Component<Props>, rootProps)
+          return createComponent(Dynamic, mergeProps(rootProps, { component: Component }))
         },
       })
     }
