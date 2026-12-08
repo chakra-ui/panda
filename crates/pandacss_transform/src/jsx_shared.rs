@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use pandacss_config::JsxFramework;
 use pandacss_extractor::{ExtractedJsx, JsxKind, StyleTree};
 use pandacss_literal::Literal;
 
@@ -9,7 +10,8 @@ use pandacss_system::PatternTransformFn;
 use pandacss_system::System;
 
 use super::helper::{
-    ClassNamePrint, ExistingClassName, merge_class_name_fragments, merge_class_name_with_expression,
+    ClassNamePrint, ExistingClassName, merge_class_name_fragments,
+    merge_class_name_with_expression, merge_solid_class,
 };
 use super::jsx_parse::{
     ConditionalSpreadPlan, ConditionalSpreadRewrite, ParsedAttribute, ParsedProperty, SlotName,
@@ -75,6 +77,14 @@ pub(super) fn plan_class_name(
                 .join(" "),
         ),
     };
+
+    if system.jsx_framework() == Some(&JsxFramework::SolidV2)
+        && existing.dynamic_value.is_some()
+        && !matches!(&lowered, ClassExpr::Lit(classes) if classes.trim().is_empty())
+        && let Some(print) = merge_solid_class(existing, &style_lower::print_class_expr(&lowered))
+    {
+        return Some(print);
+    }
 
     // A plain class list still merges as a static fragment, so it can land in a
     // quoted attribute instead of a concatenation.

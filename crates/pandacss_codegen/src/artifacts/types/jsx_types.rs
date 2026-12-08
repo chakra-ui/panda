@@ -65,6 +65,28 @@ fn object_literal_module(
                 upper_name,
                 html_props_name,
             ))),
+        Some(JsxFramework::SolidV2) => Module::new()
+            .with_import(ImportDecl::ty(["Accessor", "Component"], "solid-js"))
+            .with_import(ImportDecl::ty(["ComponentProps", "JSX"], "@solidjs/web"))
+            .with_import(ImportDecl::ty(
+                ["RecipeDefinition", "RecipeSelection", "RecipeVariantRecord"],
+                "./recipe",
+            ))
+            .with_import(ImportDecl::ty(
+                [
+                    "Assign",
+                    "DistributiveUnion",
+                    "JsxHTMLProps",
+                    "JsxStyleProps",
+                    "Pretty",
+                ],
+                "./system",
+            ))
+            .with_item(type_raw(solid_v2_jsx_type_code(
+                component_name,
+                upper_name,
+                html_props_name,
+            ))),
         Some(JsxFramework::Vue) => Module::new()
             .with_import(ImportDecl::ty(
                 ["Component", "FunctionalComponent", "NativeElements"],
@@ -224,6 +246,13 @@ fn solid_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: 
         "defaultProps?: MaybeAccessor<Partial<TProps> & DataAttrs>",
     );
     code
+}
+
+fn solid_v2_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: &str) -> String {
+    solid_jsx_type_code(component_name, upper_name, html_props_name).replace(
+        "= Extract<Extract<F, keyof JsxStyleProps>, keyof ComponentProps<T>>",
+        "= Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>",
+    )
 }
 
 fn vue_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: &str) -> String {

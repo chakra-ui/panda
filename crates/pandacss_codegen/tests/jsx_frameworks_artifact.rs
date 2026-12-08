@@ -38,6 +38,12 @@ fn emits_pattern_jsx_for_non_react_frameworks() {
             "import type { Component } from 'solid-js';",
         ),
         (
+            "solid-v2",
+            "from 'solid-js';",
+            "createComponent(panda[\"section\"], merge(",
+            "import type { Component } from 'solid-js';",
+        ),
+        (
             "vue",
             "from 'vue';",
             "defineComponent({",
@@ -67,6 +73,7 @@ fn emits_pattern_jsx_for_non_react_frameworks() {
             code.contains("stack.raw(patternProps)")
                 || code.contains("stackRaw(patternProps)")
                 || code.contains("stackRaw(props)")
+                || code.contains("stackRaw(patternProps())")
         );
         assert!(!code.starts_with("\"use client\";"));
         assert!(
@@ -93,6 +100,13 @@ fn emits_recipe_contexts_for_supported_non_react_frameworks() {
             "createComponent(StyledComponent, props)",
             "createMemo(() =>",
             "import type { Accessor, Component, ComponentProps, ContextProviderComponent } from 'solid-js'",
+        ),
+        (
+            "solid-v2",
+            "from 'solid-js';",
+            "PropsProvider: PropsContext,",
+            "createComponent(SlotStylesContext, {",
+            "import type { Accessor, Component, ContextProviderComponent } from 'solid-js'",
         ),
         (
             "vue",
@@ -163,6 +177,7 @@ fn non_react_slot_recipe_contexts_preserve_style_prop_modes() {
     for (framework, marker) in [
         ("preact", "css.raw(slotStyles, restProps.css)"),
         ("solid", "css.raw(slotStyles, restProps.css)"),
+        ("solid-v2", "css.raw(slotStyles, restProps.css)"),
         ("vue", "css.raw(slotStyles, restProps.css)"),
     ] {
         let mut config = config(framework);
@@ -231,6 +246,12 @@ fn emits_object_jsx_factory_for_non_react_frameworks() {
             "import type { Accessor, Component, ComponentProps, JSX } from 'solid-js';",
         ),
         (
+            "solid-v2",
+            "from '@solidjs/web';",
+            "Dynamic,\n      merge(elementProps",
+            "import type { ComponentProps, JSX } from '@solidjs/web';",
+        ),
+        (
             "vue",
             "from 'vue';",
             "defineComponent({",
@@ -273,7 +294,7 @@ fn emits_object_jsx_factory_for_non_react_frameworks() {
 
 #[test]
 fn types_index_reexports_jsx_for_non_react_frameworks() {
-    for framework in ["preact", "solid", "vue"] {
+    for framework in ["preact", "solid", "solid-v2", "vue"] {
         let artifacts = ArtifactGraph.generate_all(
             CodegenContext::config_only(&config(framework)),
             GenerateOptions {
@@ -288,4 +309,104 @@ fn types_index_reexports_jsx_for_non_react_frameworks() {
             "types/index.ts should re-export ./jsx for {framework}"
         );
     }
+}
+
+#[test]
+fn solid_v2_emits_no_solid_1_apis() {
+    let artifacts = ArtifactGraph.generate_all(
+        CodegenContext::config_only(&config("solid-v2")),
+        GenerateOptions::default(),
+    );
+
+    for id in [
+        ArtifactId::JsxFactory,
+        ArtifactId::JsxPatterns,
+        ArtifactId::JsxCreateRecipeContext,
+        ArtifactId::JsxCreateSlotRecipeContext,
+        ArtifactId::Types,
+    ] {
+        for out in &artifact(&artifacts, id).files {
+            for removed in [
+                "solid-js/web",
+                "mergeProps",
+                "splitProps(props",
+                ".Provider",
+            ] {
+                assert!(
+                    !out.code.contains(removed),
+                    "{} still uses {removed}",
+                    out.path
+                );
+            }
+        }
+    }
+
+    let jsx = file(artifact(&artifacts, ArtifactId::Types), "types/jsx.d.ts");
+    assert!(jsx.contains("= Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>"));
+}
+
+#[test]
+fn solid_v2_slot_context_reads_variants_through_props() {
+    let artifacts = ArtifactGraph.generate_all(
+        CodegenContext::config_only(&config("solid-v2")),
+        GenerateOptions::default(),
+    );
+    let context = file(
+        artifact(&artifacts, ArtifactId::JsxCreateSlotRecipeContext),
+        "jsx/create-slot-recipe-context.mjs",
+    );
+
+    assert!(!context.contains("splitVariantProps(props)"));
+    assert!(context.contains("variantProps[key] = props[key]"));
+    assert!(context.contains("import { Dynamic } from '@solidjs/web';"));
+    assert!(!context.contains("Component as Component<Props>"));
+    assert!(context.contains("component: Component,"));
+}
+
+#[test]
+fn solid_v2_factory_and_slot_context_preserve_class_values() {
+    let mut config = config("solid-v2");
+    config.jsx_style_props = Some(JsxStylePropsConfig::None);
+    let artifacts = ArtifactGraph.generate_all(
+        CodegenContext::config_only(&config),
+        GenerateOptions::default(),
+    );
+    let helper = file(
+        artifact(&artifacts, ArtifactId::JsxHelper),
+        "jsx/helper.mjs",
+    );
+    let factory = file(
+        artifact(&artifacts, ArtifactId::JsxFactory),
+        "jsx/factory.mjs",
+    );
+    let context = file(
+        artifact(&artifacts, ArtifactId::JsxCreateSlotRecipeContext),
+        "jsx/create-slot-recipe-context.mjs",
+    );
+
+    assert!(helper.contains("return before || after ? [before, classes, after] : classes"));
+    assert!(helper.contains("String(value)"));
+    assert!(
+        factory.contains("mergeSolidClass(classes(), mergedProps.class, mergedProps.className)")
+    );
+    assert!(context.contains("mergeSolidClass(slotStyles, restProps.class)"));
+    assert!(context.contains("mergeSolidClass(css(slotStyles), restProps.class)"));
+    assert!(
+        context.contains("mergeSolidClass(undefined, resolved.class, slots._classNameMap?.[slot])")
+    );
+}
+
+#[test]
+fn solid_v2_pattern_components_have_no_misplaced_pure_annotation() {
+    let artifacts = ArtifactGraph.generate_all(
+        CodegenContext::config_only(&config("solid-v2")),
+        GenerateOptions::default(),
+    );
+    let stack = file(
+        artifact(&artifacts, ArtifactId::JsxPatterns),
+        "jsx/stack.mjs",
+    );
+
+    assert!(stack.contains("export const Stack = function Stack(props)"));
+    assert!(!stack.contains("/* @__PURE__ */ function"));
 }

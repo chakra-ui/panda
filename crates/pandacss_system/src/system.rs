@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 
-use pandacss_config::OptimizeConfig;
+use pandacss_config::{JsxFramework, OptimizeConfig};
 use pandacss_extractor::{CrossFileResolver, ExtractorConfig};
 use pandacss_recipes::{Recipe, SlotRecipe};
 use pandacss_shared::{PositionTryStyle, ViewTransitionStyle};
@@ -34,6 +34,7 @@ pub(crate) type ConfigRecipe<T> = (Arc<str>, u32, T);
 )]
 pub struct System {
     pub(crate) extractor_config: ExtractorConfig,
+    pub(crate) jsx_framework: Option<JsxFramework>,
     pub(crate) utility: Option<Utility>,
     /// The empty utility map [`Self::utility`] drops, kept so class names match the runtime's defaults.
     pub(crate) empty_utility: Option<Utility>,
@@ -71,6 +72,12 @@ impl From<UserConfig> for SystemInput {
 }
 
 impl System {
+    /// Framework selected for JSX generation and transforms.
+    #[must_use]
+    pub fn jsx_framework(&self) -> Option<&JsxFramework> {
+        self.jsx_framework.as_ref()
+    }
+
     /// # Errors
     /// Returns a [`crate::SystemError`] when validation fails in error mode or the
     /// config can't be compiled (invalid tokens/recipes).

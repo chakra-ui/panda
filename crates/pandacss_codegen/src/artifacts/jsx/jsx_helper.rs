@@ -1,15 +1,40 @@
+use pandacss_config::JsxFramework;
+
 use crate::{CodegenContext, ImportDecl, ImportKind, ImportSpecifier, Item, Module, RuntimeImport};
 
 pub(super) fn module(ctx: CodegenContext<'_>) -> Module {
-    Module::new()
-        .with_import(ImportDecl::value(
-            ["css", "cva"],
+    let solid_v2 = ctx.config.jsx_framework == Some(JsxFramework::SolidV2);
+    let css_imports: &[&str] = if solid_v2 {
+        &["css", "cva", "cx"]
+    } else {
+        &["css", "cva"]
+    };
+    let module = Module::new()
+        .with_import(value_import(
+            css_imports,
             &ctx.runtime_import(RuntimeImport::CssIndex, "../css/index"),
         ))
         .with_import(type_import(&["RecipeCreatorFn"], "../types/recipe"))
         .with_import(type_import(&["SystemStyleObject"], "../types/system"))
-        .with_item(Item::typed_source(JSX_HELPER_SOURCE))
+        .with_item(Item::typed_source(JSX_HELPER_SOURCE));
+    if solid_v2 {
+        module
+            .with_import(type_import(&["JSX"], "@solidjs/web"))
+            .with_item(Item::typed_source(SOLID_CLASS_HELPER))
+    } else {
+        module
+    }
 }
+
+const SOLID_CLASS_HELPER: &str = r"export function mergeSolidClass(before: string | undefined, value: unknown, after?: string): JSX.ClassValue {
+  if (value !== null && typeof value === 'object') {
+    // Solid applies nested classes in order, including later false toggles.
+    const classes = value as JSX.ClassValue
+    return before || after ? [before, classes, after] : classes
+  }
+  const className = typeof value === 'number' || typeof value === 'string' ? String(value) : undefined
+  return cx(before, className, after)
+}";
 
 pub(super) fn value_import(names: &[&str], source: &str) -> ImportDecl {
     ImportDecl {

@@ -50,6 +50,27 @@ fn solid_jsx_runtime_call_gets_a_class_prop() {
 }
 
 #[test]
+fn solid_v2_preserves_dynamic_classes_when_folding_styles() {
+    let source = indoc! {r#"
+        import { Box, styled } from '@panda/jsx';
+        export const fromProps = (props) => <Box class={props.class} color="red" />;
+        export const conditional = (classes, active) => <Box class={classes} color={active ? 'red' : 'blue'} />;
+        export const withSpread = (props) => <styled.div {...props} color="red" />;
+    "#};
+
+    let output = transform_jsx_for_framework("solid-v2", "src/app.tsx", source);
+
+    assert!(output.changed);
+    assert!(!output.helper.needs_cx);
+    assert_snapshot!(output.code, @r#"
+    import { styled } from '@panda/jsx';
+    export const fromProps = (props) => <div class={[props.class, "color_red"]} />;
+    export const conditional = (classes, active) => <div class={[classes, active ? "color_red" : "color_blue"]} />;
+    export const withSpread = (props) => <styled.div {...props} class={[props?.class, 'color_red']} />;
+    "#);
+}
+
+#[test]
 fn vue_box_becomes_a_div_with_a_class_attribute() {
     let source = indoc! {r#"
         import { Box } from '@panda/jsx';

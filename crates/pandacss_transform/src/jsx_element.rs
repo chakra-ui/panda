@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 
+use pandacss_config::JsxFramework;
 use pandacss_extractor::{
     ExtractedJsx, JsxExtractionConfig, JsxKind, StyleObject, StyleSpread, StyleTree,
     project_literal,
@@ -223,9 +224,8 @@ fn partial_fold_rewrite(
     helper_cx: HelperCxMode,
     pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<Rewrite> {
-    // The fold merges through `cx`; without it there is no sound way to keep
-    // the spread's own `className`.
-    if jsx.kind != JsxKind::Factory || helper_cx == HelperCxMode::False {
+    let solid_class = system.jsx_framework() == Some(&JsxFramework::SolidV2);
+    if jsx.kind != JsxKind::Factory || (!solid_class && helper_cx == HelperCxMode::False) {
         return None;
     }
     let extractor = system.extractor_config();
@@ -294,11 +294,21 @@ fn partial_fold_rewrite(
 
     // `{...props}` with a nullish value is a legal no-op in JSX, so the class
     // read has to tolerate one.
-    let _ = write!(
-        out,
-        " {class_attr}={{{CX_HELPER_LOCAL}({}, {}?.{class_attr})}}",
-        class_name.expression, opaque.identifier
-    );
+    let helper = if solid_class {
+        let _ = write!(
+            out,
+            " {class_attr}={{[{}?.{class_attr}, {}]}}",
+            opaque.identifier, class_name.expression
+        );
+        TransformHelperFacts::none()
+    } else {
+        let _ = write!(
+            out,
+            " {class_attr}={{{CX_HELPER_LOCAL}({}, {}?.{class_attr})}}",
+            class_name.expression, opaque.identifier
+        );
+        TransformHelperFacts::cx()
+    };
     out.push_str(if parsed.self_closing { " />" } else { ">" });
 
     Some(Rewrite {
@@ -306,7 +316,7 @@ fn partial_fold_rewrite(
         end: jsx.span.end,
         content: out,
         preserved,
-        helper: TransformHelperFacts::cx(),
+        helper,
     })
 }
 

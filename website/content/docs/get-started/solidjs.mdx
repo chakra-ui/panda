@@ -201,6 +201,18 @@ const App: Component = () => {
 export default App
 ```
 
+### Optional: generate JSX components
+
+To use style props and `styled` components, set `jsxFramework` to match your Solid version: `'solid-v2'` for Solid 2, or
+`'solid'` for Solid 1.
+
+```ts filename="panda.config.ts"
+export default defineConfig({
+  // ...
+  jsxFramework: 'solid-v2'
+})
+```
+
 ### Optional: drop the styling runtime
 
 By default `css()` resolves class strings in the browser with a small runtime. Turn on source transforms and the

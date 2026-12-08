@@ -48,6 +48,33 @@ pub(crate) struct ExistingClassName<'a> {
     pub dynamic_parenthesize: bool,
 }
 
+pub(super) fn merge_solid_class(
+    existing: ExistingClassName<'_>,
+    panda_expression: &str,
+) -> Option<ClassNamePrint> {
+    let dynamic = existing.dynamic_value?;
+    let expression = merge_into_literal_class_expression(
+        dynamic,
+        panda_expression,
+        existing.dynamic_kind,
+        existing.dynamic_array_insert,
+        existing.dynamic_array_has_elements,
+    )
+    .unwrap_or_else(|| {
+        if existing.dynamic_parenthesize {
+            format!("[({dynamic}), {panda_expression}]")
+        } else {
+            format!("[{dynamic}, {panda_expression}]")
+        }
+    });
+    Some(ClassNamePrint {
+        attribute: format!("class={{{expression}}}"),
+        expression,
+        ternary: None,
+        needs_cx: false,
+    })
+}
+
 pub(crate) fn merge_class_name_fragments(
     class_attr: &str,
     helper_cx: HelperCxMode,

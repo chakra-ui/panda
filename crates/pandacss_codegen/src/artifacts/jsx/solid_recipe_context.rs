@@ -128,7 +128,7 @@ fn create_slot_recipe_context_runtime(factory: &str, mode: JsxStylePropsConfig) 
         .replace("__RESOLVE_PROPS__", slot_resolve_props(mode))
 }
 
-fn slot_resolve_props(mode: JsxStylePropsConfig) -> &'static str {
+pub(super) fn slot_resolve_props(mode: JsxStylePropsConfig) -> &'static str {
     match mode {
         JsxStylePropsConfig::All => "return { ...slotStyles as SystemStyleObject, ...restProps }",
         JsxStylePropsConfig::Minimal => {
@@ -388,7 +388,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   } as unknown as SlotRecipeContext<R>
 }"#;
 
-const CREATE_RECIPE_CONTEXT_TYPES: &str = r"export type AnyRecipeDefinition = RecipeDefinition<RecipeVariantRecord>
+pub(super) const CREATE_RECIPE_CONTEXT_TYPES: &str = r"export type AnyRecipeDefinition = RecipeDefinition<RecipeVariantRecord>
 
 export interface RuntimeRecipeFn {
   __type: unknown
@@ -423,7 +423,7 @@ export interface RecipeContext<R extends RecipeContextRecipe> {
   usePropsContext: () => RecipePropsOf<R> | undefined
 }";
 
-const CREATE_SLOT_RECIPE_CONTEXT_TYPES: &str = r"export type AnySlotRecipeDefinition = SlotRecipeDefinition<string, SlotRecipeVariantRecord<string>>
+pub(super) const CREATE_SLOT_RECIPE_CONTEXT_TYPES: &str = r"export type AnySlotRecipeDefinition = SlotRecipeDefinition<string, SlotRecipeVariantRecord<string>>
 
 export interface RuntimeSlotRecipeFn {
   __type: unknown
