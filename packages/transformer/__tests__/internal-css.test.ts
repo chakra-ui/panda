@@ -49,6 +49,27 @@ describe('attachRecipe — specialized recipe surface', () => {
     expect(button.splitVariantProps({ size: 'lg', id: 'save' })).toEqual([{ size: 'lg' }, { id: 'save' }])
   })
 
+  it('keeps prop getters lazy when splitting', () => {
+    let reads = 0
+    const props = Object.defineProperties({} as Record<string, unknown>, {
+      size: { enumerable: true, get: () => 'lg' },
+      children: {
+        enumerable: true,
+        get: () => {
+          reads++
+          return 'child'
+        },
+      },
+    })
+
+    const [variantProps, restProps] = button.splitVariantProps(props)
+
+    expect(reads).toBe(0)
+    expect(variantProps).toEqual({ size: 'lg' })
+    expect(restProps.children).toBe('child')
+    expect(reads).toBe(1)
+  })
+
   it('marks a recipe with a class name map as a slot recipe', () => {
     const tabs = attachRecipe(
       () => ({ root: 'tabs__root', trigger: 'tabs__trigger' }),
