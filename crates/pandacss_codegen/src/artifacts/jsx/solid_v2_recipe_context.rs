@@ -35,6 +35,7 @@ pub(super) fn recipe_module(ctx: CodegenContext<'_>) -> Module {
                 "DataAttrs",
                 "ElementType",
                 "JsxFactoryOptions",
+                "JsxRecipeProps",
                 "UnstyledProps",
                 "WithForwardedProps",
             ],
@@ -54,8 +55,14 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
     let factory = ctx.jsx_factory().to_owned();
     let mode = ctx.config.jsx_style_props.unwrap_or_default();
     let css_imports = match mode {
-        JsxStylePropsConfig::All => vec!["cx", "sva"],
-        JsxStylePropsConfig::Minimal | JsxStylePropsConfig::None => vec!["cx", "css", "sva"],
+        JsxStylePropsConfig::All => vec!["sva"],
+        JsxStylePropsConfig::Minimal | JsxStylePropsConfig::None => vec!["css", "sva"],
+    };
+    let resolve_props = match mode {
+        JsxStylePropsConfig::None => {
+            "return { ...restProps, class: mergeSolidClass(css(slotStyles as SystemStyleObject), restProps.class) }"
+        }
+        _ => slot_resolve_props(mode),
     };
     Module::new()
         .with_import(value_import(
@@ -75,7 +82,10 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
             &ctx.runtime_import(RuntimeImport::CssIndex, "../css/index"),
         ))
         .with_import(value_import(&[factory.as_str()], "./factory"))
-        .with_import(ImportDecl::value(["getDisplayName"], "./helper"))
+        .with_import(ImportDecl::value(
+            ["getDisplayName", "mergeSolidClass"],
+            "./helper",
+        ))
         .with_import(type_import(
             &[
                 "RecipeSelection",
@@ -101,6 +111,7 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
                 "DataAttrs",
                 "ElementType",
                 "JsxFactoryOptions",
+                "JsxRecipeProps",
                 "MaybeAccessor",
                 "UnstyledProps",
                 "WithForwardedProps",
@@ -120,15 +131,13 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
             "{CREATE_SLOT_RECIPE_CONTEXT_TYPES}\n\n{}",
             CREATE_SLOT_RECIPE_CONTEXT_RUNTIME
                 .replace("__FACTORY__", &factory)
-                .replace(
-                    "__RESOLVE_PROPS__",
-                    &slot_resolve_props(mode)
-                        .replace("restProps.class as string", "toClass(restProps.class)"),
-                )
+                .replace("__RESOLVE_PROPS__", resolve_props)
         )))
 }
 
 const CREATE_RECIPE_CONTEXT_RUNTIME: &str = r"type Props = Record<string, unknown>
+
+type ContextFactoryOptions = JsxFactoryOptions<JsxRecipeProps<ElementType, {}>>
 
 function withDefaults(defaults: Props, props: Props): Props {
   const fallback: Props = {}
@@ -150,7 +159,7 @@ export function createRecipeContext<R extends RecipeContextRecipe>(recipeInput: 
   const usePropsContext = () => useContext(PropsContext) ?? undefined
 
   const withContext = (Component: ElementType, options?: JsxFactoryOptions<Props>) => {
-    const StyledComponent = __FACTORY__(Component, recipe as AnyRecipeDefinition, options)
+    const StyledComponent = __FACTORY__(Component, recipe as AnyRecipeDefinition, options as ContextFactoryOptions | undefined)
     const componentName = getDisplayName(Component as Parameters<typeof getDisplayName>[0])
 
     const WithContext = (inProps: Props) => {
@@ -172,6 +181,8 @@ export function createRecipeContext<R extends RecipeContextRecipe>(recipeInput: 
 
 const CREATE_SLOT_RECIPE_CONTEXT_RUNTIME: &str = r#"type Props = Record<string, unknown>
 
+type ContextFactoryOptions = JsxFactoryOptions<JsxRecipeProps<ElementType, {}>>
+
 function withDefaults(defaults: Props, props: Props): Props {
   const fallback: Props = {}
   for (const key of Object.keys(defaults)) {
@@ -180,15 +191,7 @@ function withDefaults(defaults: Props, props: Props): Props {
   return merge(props, fallback)
 }
 
-type SlotStyles = Record<string, unknown> & { _classNameMap?: Record<string, string>; _variantProps?: Props }
-
-function toClass(value: unknown): string | undefined {
-  if (!value) return undefined
-  if (typeof value === 'string') return value
-  if (Array.isArray(value)) return cx(...value.map(toClass))
-  if (typeof value === 'object') return cx(...Object.keys(value).map((key) => ((value as Props)[key] ? key : undefined)))
-  return undefined
-}
+type SlotStyles = Record<string, unknown> & { _classNameMap?: Record<string, string> | undefined; _variantProps?: Props }
 
 interface SlotRecipeShape {
   splitVariantProps?: unknown
@@ -251,7 +254,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   const resolveProps = (props: Props, slotStyles: unknown): Props => {
     const { unstyled, ...restProps } = props
     if (unstyled) return restProps
-    if (isConfigRecipe) return { ...restProps, class: cx(slotStyles as string, toClass(restProps.class)) }
+    if (isConfigRecipe) return { ...restProps, class: mergeSolidClass(slotStyles as string, restProps.class) }
     __RESOLVE_PROPS__
   }
 
@@ -302,7 +305,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   }
 
   const withProvider = (Component: ElementType, slot: string, options?: SlotOptions) => {
-    const StyledComponent = __FACTORY__(Component, {}, options as JsxFactoryOptions<Props>)
+    const StyledComponent = __FACTORY__(Component, {}, options as ContextFactoryOptions | undefined)
     const forwardProps = new Set<PropertyKey>(options?.forwardProps)
     const WithProvider = (inProps: Props) => {
       const props = withPropsContext(inProps)
@@ -315,7 +318,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
         const propsWithClass = defaults ? withDefaults(defaults, propsWithoutChildren) : propsWithoutChildren
         const slots = resolvedSlots()
         const resolved = resolveProps(propsWithClass, slots[slot])
-        resolved.class = cx(toClass(resolved.class), slots._classNameMap?.[slot])
+        resolved.class = mergeSolidClass(undefined, resolved.class, slots._classNameMap?.[slot])
         resolved['data-slot'] = slot
         return resolved
       })
@@ -340,7 +343,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   }
 
   const withContext = (Component: ElementType, slot: string, options?: SlotOptions) => {
-    const StyledComponent = __FACTORY__(Component, {}, options as JsxFactoryOptions<Props>)
+    const StyledComponent = __FACTORY__(Component, {}, options as ContextFactoryOptions | undefined)
     const componentName = getDisplayName(Component as Parameters<typeof getDisplayName>[0])
     const WithContext = (props: Props) => {
       const resolvedSlots = useSlotStylesContext(componentName, slot)
@@ -352,7 +355,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
         const propsWithClass = defaults ? withDefaults(defaults, propsWithoutChildren) : propsWithoutChildren
         const slots = resolvedSlots()
         const resolved = resolveProps(propsWithClass, slots[slot])
-        resolved.class = cx(toClass(resolved.class), slots._classNameMap?.[slot])
+        resolved.class = mergeSolidClass(undefined, resolved.class, slots._classNameMap?.[slot])
         resolved['data-slot'] = slot
         return resolved
       })

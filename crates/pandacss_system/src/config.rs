@@ -108,6 +108,7 @@ pub(crate) fn compile_system(
 
     Ok(System {
         extractor_config,
+        jsx_framework: config.jsx_framework.clone(),
         utility,
         empty_utility,
         class_name_prefix: config.prefix.class_name().unwrap_or_default().to_owned(),

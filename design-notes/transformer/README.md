@@ -401,6 +401,9 @@ loader ordering.
 
 The class-merge helper is `cx`. Transformed source aliases it to `__pcx` so user `cx` bindings do not collide.
 
+For Solid 2, JSX sites with an existing class expression compose it with the generated classes in a Solid class array.
+This preserves class objects and arrays from variables, props, and opaque JSX spreads.
+
 Static recipes compile to recipe-specific functions. A recipe that escapes its module (exported, passed as a value,
 or read through a property) is wrapped in `attachRecipe as __pr`, which attaches the styled-system recipe surface
 (`raw`, `merge`, `config`, `variantKeys`, …) so the recipe keeps working inside the generated `styled` factory and

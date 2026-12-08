@@ -26,6 +26,7 @@ pub(super) fn module(
                 "composeCvaFn",
                 "composeShouldForwardProps",
                 "getDisplayName",
+                "mergeSolidClass",
                 "serializeSplitStyles",
                 "splitStyleProps",
             ],
@@ -71,14 +72,6 @@ function withDefaults(defaults: Props, props: Props): Props {
   return merge(props, fallback)
 }
 
-function toClass(value: unknown): string | undefined {
-  if (!value) return undefined
-  if (typeof value === 'string') return value
-  if (Array.isArray(value)) return cx(...value.map(toClass))
-  if (typeof value === 'object') return cx(...Object.keys(value).map((key) => ((value as Props)[key] ? key : undefined)))
-  return undefined
-}
-
 const localKeys = new Set(['as', 'unstyled', 'class', 'className'])
 const htmlKeys = new Set<string>(normalizeHTMLProps.keys)
 
@@ -122,22 +115,16 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
       }
       const [propStyles, cssStyles] = splitStyleProps(styleProps)
       const hasStyles = propStyles || cssStyles !== void 0
-      if (mergedProps.unstyled) return cx(hasStyles && serializeSplitStyles(propStyles, cssStyles), toClass(mergedProps.class), mergedProps.className as string)
+      if (mergedProps.unstyled) return hasStyles ? serializeSplitStyles(propStyles, cssStyles) : ''
       if (configOrCva.__recipe__) {
         const compoundVariantClasses = __cvaFn__.__getCompoundVariantClasses__?.(variantProps)
         return cx(
           __cvaFn__(variantProps, false),
           compoundVariantClasses,
           hasStyles && serializeSplitStyles(propStyles, cssStyles),
-          toClass(mergedProps.class),
-          mergedProps.className as string,
         )
       }
-      return cx(
-        hasStyles ? serializeSplitStyles(propStyles, cssStyles, getRaw(variantProps)) : __cvaFn__(variantProps),
-        toClass(mergedProps.class),
-        mergedProps.className as string,
-      )
+      return hasStyles ? serializeSplitStyles(propStyles, cssStyles, getRaw(variantProps)) : __cvaFn__(variantProps)
     }
 
     return createComponent(
@@ -147,7 +134,7 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
           return (mergedProps.as ?? __base__) as ValidComponent
         },
         get class() {
-          return classes()
+          return mergeSolidClass(classes(), mergedProps.class, mergedProps.className as string)
         },
       }),
     )
