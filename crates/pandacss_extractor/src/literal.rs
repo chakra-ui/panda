@@ -242,7 +242,7 @@ fn number_as_key(value: f64) -> String {
 /// Fold an identifier. Bound locals use [`Resolver`]; free global `undefined`
 /// is modeled as [`Literal::Null`] (same as array slots / `null == undefined`).
 /// A local binding named `undefined` that fails to resolve stays open.
-fn fold_identifier(
+pub(crate) fn fold_identifier(
     ident: &IdentifierReference<'_>,
     resolver: Option<&Resolver<'_, '_>>,
 ) -> Option<Literal> {
