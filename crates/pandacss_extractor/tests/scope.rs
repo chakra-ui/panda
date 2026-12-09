@@ -1165,6 +1165,37 @@ fn pure_helper_let_local_folds() {
 }
 
 #[test]
+fn pure_helper_returning_undefined_folds_like_inline() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        const withUndefined = (color: string) => ({ color, outline: undefined });
+        css(withUndefined('green.500'));
+        css({ color: 'green.500', outline: undefined });
+    "};
+    let calls = run(src).calls;
+    assert_eq!(
+        serde_json::to_value(&calls[0].data[0]).unwrap(),
+        serde_json::to_value(&calls[1].data[0]).unwrap()
+    );
+    assert_yaml_snapshot!(calls[0].data[0], @r"
+    color: green.500
+    outline: ~
+    ");
+}
+
+#[test]
+fn pure_helper_local_named_undefined_stays_open() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        function tone(undefined: string) {
+          return { color: undefined };
+        }
+        css(tone('red'));
+    "};
+    assert_yaml_snapshot!(run(src).calls[0].data[0], @"color: red");
+}
+
+#[test]
 fn pure_helper_local_shadows_an_outer_binding() {
     let src = indoc! {r"
         import { css } from '@panda/css';

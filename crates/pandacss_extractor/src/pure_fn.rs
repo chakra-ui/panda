@@ -13,7 +13,7 @@ use oxc_ast::ast::{
     VariableDeclarationKind,
 };
 
-use crate::literal::{expression_to_literal, less_than, loose_eq, strict_eq};
+use crate::literal::{expression_to_literal, fold_identifier, less_than, loose_eq, strict_eq};
 use crate::{Literal, Resolver};
 use pandacss_shared::sanitize_style_value;
 
@@ -501,9 +501,7 @@ fn lower_expr(
             if let Some(index) = params.iter().rposition(|p| p == name) {
                 return Some(OwnedPureExpr::Param(index));
             }
-            // Bake closed captures.
-            let lit = resolver?.resolve_identifier(ident)?;
-            Some(OwnedPureExpr::Value(lit))
+            fold_identifier(ident, resolver).map(OwnedPureExpr::Value)
         }
 
         Expression::TemplateLiteral(t) => {
