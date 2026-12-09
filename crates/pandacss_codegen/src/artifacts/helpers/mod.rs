@@ -10,8 +10,7 @@ mod split_props;
 mod token;
 
 use crate::{
-    Artifact, ArtifactFile, ArtifactId, CodegenContext, DependencySet, ExportDecl, Item, ItemNode,
-    Module, RuntimeImport,
+    Artifact, ArtifactFile, ArtifactId, CodegenContext, DependencySet, Module, RuntimeImport,
     graph::{GenerateOptions, emit_module_files},
 };
 
@@ -80,9 +79,7 @@ pub fn files(
     let body = if let Some(overlay) = ctx.overlay
         && ctx.virtualizes(RuntimeImport::Helpers)
     {
-        Module::new().with_item(Item::both(ItemNode::Export(ExportDecl::Star {
-            source: overlay.helpers.clone(),
-        })))
+        crate::overlay::reexport_like("helpers", [overlay.helpers.clone()], &module(ctx))
     } else {
         module(ctx)
     };

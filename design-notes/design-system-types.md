@@ -57,6 +57,10 @@ declare module '@acme/ui/types' {
   applies wherever the app's types are used, regardless of `tsconfig` `include`. The empty `import type {}` loads the
   design system's types, so a stacked system's own registration applies even when the app imports nothing else from it;
   `declare module` alone doesn't load the target.
+- **Overlay re-exports load the registration.** With the overlay, the app's own files re-export the design system's,
+  so no import reaches the app's `types/register`. Every overlay re-export (`overlay::reexport_like`) that emits a
+  declaration imports it, and emits a declaration only when the local module it replaces would, so it never
+  re-exports a `.d.ts` the design system doesn't ship.
 - **Unregistered means local.** A design system's own build, and any consumer that doesn't register, see its local
   types.
 

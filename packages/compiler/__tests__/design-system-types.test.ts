@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { SerializedConfig } from '../src'
+import { createNodeDriver, type SerializedConfig } from '../src'
 import { createProject } from './test-utils'
 
 const baseConfig: SerializedConfig = {
@@ -114,6 +115,132 @@ describe('design system types follow the consuming app', () => {
       ].join('\n'),
     )
 
+    expect(errors).toEqual([])
+  })
+})
+
+describe('design system types through the published overlay', () => {
+  const presetBase = createRequire(import.meta.url).resolve('@pandacss/preset-base')
+
+  function writeFiles(dir: string, files: Record<string, string>) {
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(join(dir, file, '..'), { recursive: true })
+      writeFileSync(join(dir, file), content)
+    }
+  }
+
+  async function publishedOverlay() {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'panda-ds-overlay-types-')))
+    const ds = join(root, 'ds')
+    const app = join(root, 'app')
+    writeFiles(ds, {
+      'package.json': JSON.stringify({
+        name: '@acme/ds',
+        version: '1.0.0',
+        peerDependencies: { '@pandacss/dev': '^2.0.0' },
+      }),
+      'panda.config.ts': `import base from ${JSON.stringify(presetBase)}
+export default {
+  presets: [base],
+  include: ['./src/**/*.ts'],
+  outdir: 'styled-system',
+  strictTokens: true,
+  patterns: { extend: { row: { properties: {}, transform: (props) => ({ display: 'flex', ...props }) } } },
+  theme: {
+    keyframes: { dsFade: { from: { opacity: '0' }, to: { opacity: '1' } } },
+    recipes: { chip: { className: 'chip', base: { color: 'red' } } },
+  },
+}
+`,
+      'src/index.ts': 'export const x = 1\n',
+    })
+    const dsDriver = await createNodeDriver({ cwd: ds })
+    dsDriver.codegen()
+    await dsDriver.writeDesignSystemLib()
+
+    writeFiles(app, {
+      'panda.config.ts': `export default {
+  designSystem: '@acme/ds',
+  include: ['./src/**/*.ts'],
+  outdir: 'styled-system',
+  strictTokens: true,
+  theme: {
+    extend: {
+      keyframes: { appFade: { from: { opacity: '0' }, to: { opacity: '1' } } },
+      recipes: { pill: { className: 'pill', base: { color: 'blue' } } },
+      patterns: {},
+    },
+  },
+}
+`,
+      'src/index.ts': 'export const x = 1\n',
+    })
+    mkdirSync(join(app, 'node_modules', '@acme'), { recursive: true })
+    symlinkSync(ds, join(app, 'node_modules', '@acme', 'ds'))
+    const appDriver = await createNodeDriver({ cwd: app })
+    appDriver.codegen()
+    return app
+  }
+
+  function errorsFor(app: string, name: string, source: string) {
+    const file = join(app, `${name}.ts`)
+    writeFileSync(file, source)
+    const program = ts.createProgram([file], {
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: false,
+      types: [],
+    })
+    return ts
+      .getPreEmitDiagnostics(program)
+      .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+  }
+
+  it("applies the app's own keyframes from each entry imported on its own", async () => {
+    const app = await publishedOverlay()
+
+    for (const [name, call] of [
+      ['css-only', `import { css } from './styled-system/css'\nconst style = (s: Parameters<typeof css>[0]) => s`],
+      [
+        'patterns-only',
+        `import { row } from './styled-system/patterns'\nconst style = (s: Parameters<typeof row>[0]) => s`,
+      ],
+    ]) {
+      const errors = errorsFor(
+        app,
+        name,
+        [
+          call,
+          `export const ok = style({ animationName: 'appFade' })`,
+          `// @ts-expect-error not a keyframe of the app or the design system`,
+          `export const nope = style({ animationName: 'nope' })`,
+        ].join('\n'),
+      )
+      expect(errors, name).toEqual([])
+    }
+  })
+
+  it('type-checks every generated declaration without TS7016', async () => {
+    const app = await publishedOverlay()
+    const declarations = readdirSync(join(app, 'styled-system'), { recursive: true })
+      .map(String)
+      .filter((file) => file.endsWith('.d.ts'))
+      .map((file) => join(app, 'styled-system', file))
+    const program = ts.createProgram(declarations, {
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: false,
+      types: [],
+    })
+    const errors = ts
+      .getPreEmitDiagnostics(program)
+      .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+
+    expect(declarations.length).toBeGreaterThan(0)
     expect(errors).toEqual([])
   })
 })

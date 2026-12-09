@@ -76,7 +76,11 @@ pub fn files(
             && let Some(overlay) = ctx.overlay
             && !overlay.owned_patterns.is_empty()
         {
-            crate::overlay::star_reexport(format!("{}/runtime", overlay.patterns))
+            crate::overlay::reexport_like(
+                "patterns/runtime",
+                [format!("{}/runtime", overlay.patterns)],
+                &runtime_module(ctx),
+            )
         } else {
             runtime_module(ctx)
         };
@@ -288,7 +292,7 @@ fn index_module(ctx: CodegenContext<'_>, names: &[String]) -> Module {
     let ds_sources = ctx
         .overlay
         .map_or_else(Vec::new, crate::CodegenOverlay::owned_pattern_sources);
-    crate::overlay::index_barrel(&ds_sources, names)
+    crate::overlay::index_barrel("patterns/index", &ds_sources, names)
 }
 
 fn type_imports(

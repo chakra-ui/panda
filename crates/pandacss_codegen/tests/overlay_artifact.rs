@@ -87,6 +87,8 @@ fn app_recipes_are_emitted_and_design_system_recipes_reexported() {
     assert_eq!(
         file(recipes, "recipes/index.ts"),
         indoc! {r"
+        import type {} from '../types/register';
+
         export * from '@ds/recipes/button';
         export * from './card';
         "}
@@ -137,7 +139,7 @@ fn recipes_all_from_the_design_system_skip_the_local_runtime() {
     assert_eq!(paths(recipes), vec!["recipes/index.ts"]);
     assert_eq!(
         file(recipes, "recipes/index.ts"),
-        "export * from '@ds/recipes/button';"
+        "import type {} from '../types/register';\n\nexport * from '@ds/recipes/button';"
     );
 }
 
@@ -164,6 +166,8 @@ fn app_patterns_are_emitted_and_design_system_patterns_reexported() {
     assert_eq!(
         file(patterns, "patterns/index.ts"),
         indoc! {r"
+        import type {} from '../types/register';
+
         export * from '@ds/patterns/stack';
         export * from './grid';
         "}
@@ -238,7 +242,10 @@ fn pure_consumer_reexports_the_whole_design_system_runtime() {
         .iter()
         .find(|f| f.path == "helpers.ts")
         .expect("helpers barrel");
-    assert_eq!(helpers.code.trim(), "export * from '@acme/ui/helpers';");
+    assert_eq!(
+        helpers.code.trim(),
+        "import type {} from './types/register';\n\nexport * from '@acme/ui/helpers';"
+    );
     assert!(!files.iter().any(|f| f.path == "css/css.ts"));
     assert!(!files.iter().any(|f| f.path == "css/cx.ts"));
     assert!(!files.iter().any(|f| f.path == "css/cva.ts"));
@@ -254,6 +261,8 @@ fn pure_consumer_reexports_the_whole_design_system_runtime() {
     assert_eq!(
         css_index.code.trim(),
         indoc! {r"
+        import type {} from '../types/register';
+
         export * from '@acme/ui/css/css';
         export * from '@acme/ui/css/cva';
         export * from '@acme/ui/css/cx';
@@ -288,7 +297,10 @@ fn pure_consumer_reexports_the_whole_design_system_runtime() {
             .iter()
             .find(|f| f.path == path)
             .unwrap_or_else(|| panic!("{path}"));
-        assert_eq!(file.code.trim(), source);
+        assert_eq!(
+            file.code.trim(),
+            format!("import type {{}} from '../types/register';\n\n{source}")
+        );
     }
 }
 
@@ -336,7 +348,10 @@ fn redeclared_conditions_keep_conditions_and_css_local() {
         .iter()
         .find(|f| f.path == "helpers.ts")
         .expect("helpers barrel");
-    assert_eq!(helpers.code.trim(), "export * from '@acme/ui/helpers';");
+    assert_eq!(
+        helpers.code.trim(),
+        "import type {} from './types/register';\n\nexport * from '@acme/ui/helpers';"
+    );
 
     let recipe_runtime = files
         .iter()
@@ -348,4 +363,71 @@ fn redeclared_conditions_keep_conditions_and_css_local() {
     );
     assert!(recipe_runtime.code.contains("@acme/ui/helpers"));
     assert!(recipe_runtime.code.contains("../css/conditions"));
+}
+
+#[test]
+fn design_system_consumer_declarations_load_the_app_register_and_skip_runtime_types() {
+    let mut overlay = design_system_overlay();
+    overlay.css = "@acme/ui/css".into();
+    overlay.virtualize_css = true;
+    overlay.owned_recipes = vec!["button".into()];
+    overlay.owned_patterns = vec!["row".into()];
+
+    let config = user_config(serde_json::json!({
+        "jsxFramework": "react",
+        "theme": { "recipes": { "button": { "className": "button" }, "pill": { "className": "pill" } } },
+        "patterns": { "row": { "properties": {} }, "stack": { "properties": {} } },
+    }));
+    let files: Vec<ArtifactFile> = ArtifactGraph
+        .generate_all(
+            &input_with(config, overlay),
+            GenerateOptions {
+                format: CodegenFormat::Mjs,
+                import_extensions: false,
+            },
+        )
+        .into_iter()
+        .flat_map(|artifact| artifact.files)
+        .collect();
+    let code = |path: &str| {
+        files
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap_or_else(|| panic!("{path} missing"))
+            .code
+            .clone()
+    };
+
+    assert!(code("css/index.d.ts").starts_with("import type {} from '../types/register';"));
+    assert!(code("recipes/index.d.ts").starts_with("import type {} from '../types/register';"));
+    assert!(code("patterns/index.d.ts").starts_with("import type {} from '../types/register';"));
+    assert!(!code("css/index.mjs").contains("types/register"));
+    assert_eq!(
+        code("recipes/runtime.mjs").trim(),
+        "export * from '@ds/recipes/runtime';"
+    );
+    assert_eq!(
+        code("patterns/runtime.mjs").trim(),
+        "export * from '@ds/patterns/runtime';"
+    );
+    assert!(!files.iter().any(|f| f.path == "recipes/runtime.d.ts"));
+    assert!(!files.iter().any(|f| f.path == "patterns/runtime.d.ts"));
+
+    let mut overlay = design_system_overlay();
+    overlay.css = "@acme/ui/css".into();
+    overlay.virtualize_css = true;
+    let with_extensions = ArtifactGraph.generate_all(
+        &input_with(UserConfig::default(), overlay),
+        GenerateOptions {
+            format: CodegenFormat::Js,
+            import_extensions: true,
+        },
+    );
+    assert!(
+        file(
+            artifact(&with_extensions, ArtifactId::CssIndex),
+            "css/index.d.ts"
+        )
+        .starts_with("import type {} from '../types/register.js';")
+    );
 }

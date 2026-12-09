@@ -95,7 +95,11 @@ pub fn files(ctx: CodegenContext<'_>, options: GenerateOptions) -> Vec<ArtifactF
             && let Some(overlay) = ctx.overlay
             && !overlay.owned_recipes.is_empty()
         {
-            crate::overlay::star_reexport(format!("{}/runtime", overlay.recipes))
+            crate::overlay::reexport_like(
+                "recipes/runtime",
+                [format!("{}/runtime", overlay.recipes)],
+                &runtime_module(ctx),
+            )
         } else {
             runtime_module(ctx)
         };
@@ -229,7 +233,7 @@ fn index_module(ctx: CodegenContext<'_>, stems: &[String]) -> Module {
     let ds_sources = ctx
         .overlay
         .map_or_else(Vec::new, CodegenOverlay::owned_recipe_sources);
-    crate::overlay::index_barrel(&ds_sources, stems)
+    crate::overlay::index_barrel("recipes/index", &ds_sources, stems)
 }
 
 fn recipe_config_code(

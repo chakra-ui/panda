@@ -215,6 +215,9 @@ fn print_module_with_format(
 
 /// `import`, minus the specifiers no declaration in `body` refers to; `None` when none are left.
 fn retain_used_specifiers(import: &ImportDecl, body: &[&str]) -> Option<ImportDecl> {
+    if import.specifiers.is_empty() {
+        return Some(import.clone());
+    }
     let specifiers = import
         .specifiers
         .iter()
@@ -280,6 +283,9 @@ fn print_import(
         });
     let specifiers = namespace.map_or_else(
         || {
+            if import.specifiers.is_empty() {
+                return "{}".to_owned();
+            }
             format!(
                 "{{ {} }}",
                 import

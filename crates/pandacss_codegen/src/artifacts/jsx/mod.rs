@@ -222,7 +222,11 @@ fn jsx_module(
         && !overlay.jsx.is_empty()
     {
         let name = stem.strip_prefix("jsx/").unwrap_or(stem);
-        return crate::overlay::star_reexport(format!("{}/{name}", overlay.jsx));
+        return crate::overlay::reexport_like(
+            stem,
+            [format!("{}/{name}", overlay.jsx)],
+            &module(ctx),
+        );
     }
     module(ctx)
 }

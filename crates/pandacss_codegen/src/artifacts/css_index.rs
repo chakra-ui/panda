@@ -19,24 +19,24 @@ pub fn module(ctx: CodegenContext<'_>) -> Module {
         "first-that-works",
     ];
 
-    // Deep `export *` per module so both runtime values and their `.d.ts` companions
-    // flow through (same shape as recipes/patterns/jsx overlay barrels).
+    let local = stems.iter().fold(Module::new(), |module, stem| {
+        module.with_item(Item::both(ItemNode::Export(ExportDecl::Star {
+            source: format!("./{stem}"),
+        })))
+    });
+
     if let Some(overlay) = ctx.overlay
         && ctx.virtualizes(RuntimeImport::CssIndex)
         && !overlay.css.is_empty()
     {
-        return stems.iter().fold(Module::new(), |module, stem| {
-            module.with_item(Item::both(ItemNode::Export(ExportDecl::Star {
-                source: format!("{}/{stem}", overlay.css),
-            })))
-        });
+        return crate::overlay::reexport_like(
+            "css/index",
+            stems.iter().map(|stem| format!("{}/{stem}", overlay.css)),
+            &local,
+        );
     }
 
-    stems.iter().fold(Module::new(), |module, stem| {
-        module.with_item(Item::both(ItemNode::Export(ExportDecl::Star {
-            source: format!("./{stem}"),
-        })))
-    })
+    local
 }
 
 #[must_use]

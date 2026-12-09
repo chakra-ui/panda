@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use pandacss_shared::file_stem;
 
-use crate::{ExportDecl, Item, ItemNode, Module};
+use crate::{ExportDecl, ImportDecl, ImportKind, Item, ItemNode, ItemRole, Module};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuntimeImport {
@@ -71,24 +71,55 @@ impl CodegenOverlay {
     }
 }
 
-pub(crate) fn index_barrel(ds_sources: &[String], app_stems: &[String]) -> Module {
-    let module = ds_sources.iter().fold(Module::new(), |module, source| {
-        module.with_item(Item::both(ItemNode::Export(ExportDecl::Star {
-            source: source.clone(),
-        })))
-    });
+fn app_register_import(stem: &str) -> ImportDecl {
+    let up = stem.matches('/').count();
+    let prefix = if up == 0 {
+        "./".to_owned()
+    } else {
+        "../".repeat(up)
+    };
+    ImportDecl {
+        kind: ImportKind::Type,
+        specifiers: Vec::new(),
+        source: format!("{prefix}types/register"),
+    }
+}
 
+pub(crate) fn reexport_like(
+    stem: &str,
+    sources: impl IntoIterator<Item = String>,
+    replaces: &Module,
+) -> Module {
+    let declares = replaces
+        .items
+        .iter()
+        .any(|item| item.role != ItemRole::Runtime);
+    reexport(stem, sources, declares)
+}
+
+fn reexport(stem: &str, sources: impl IntoIterator<Item = String>, declares: bool) -> Module {
+    let module = if declares {
+        Module::new().with_import(app_register_import(stem))
+    } else {
+        Module::new()
+    };
+    sources.into_iter().fold(module, |module, source| {
+        let node = ItemNode::Export(ExportDecl::Star { source });
+        module.with_item(if declares {
+            Item::both(node)
+        } else {
+            Item::runtime(node)
+        })
+    })
+}
+
+pub(crate) fn index_barrel(stem: &str, ds_sources: &[String], app_stems: &[String]) -> Module {
+    let module = reexport(stem, ds_sources.iter().cloned(), !ds_sources.is_empty());
     app_stems.iter().fold(module, |module, stem| {
         module.with_item(Item::both(ItemNode::Export(ExportDecl::Star {
             source: format!("./{stem}"),
         })))
     })
-}
-
-pub(crate) fn star_reexport(source: impl Into<String>) -> Module {
-    Module::new().with_item(Item::both(ItemNode::Export(ExportDecl::Star {
-        source: source.into(),
-    })))
 }
 
 fn deep_sources(root: &str, names: &[String]) -> Vec<String> {
