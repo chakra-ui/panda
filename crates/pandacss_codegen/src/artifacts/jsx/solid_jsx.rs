@@ -1,5 +1,5 @@
 use super::jsx_helper::{type_import, value_import};
-use crate::{CodegenContext, ImportDecl, Item, Module, RuntimeImport};
+use crate::{CodegenContext, ImportDecl, ImportKind, ImportSpecifier, Item, Module, RuntimeImport};
 
 pub(super) fn module(
     ctx: CodegenContext<'_>,
@@ -20,10 +20,17 @@ pub(super) fn module(
             ["cx", "cva"],
             &ctx.runtime_import(RuntimeImport::CssIndex, "../css/index"),
         ))
-        .with_import(ImportDecl::value(
-            ["normalizeHTMLProps"],
-            &ctx.runtime_import(RuntimeImport::Helpers, "../helpers"),
-        ))
+        .with_import(ImportDecl {
+            kind: ImportKind::Value,
+            specifiers: vec![
+                ImportSpecifier::Named("normalizeHTMLProps".into()),
+                ImportSpecifier::NamedAlias {
+                    imported: "splitProps".into(),
+                    local: "splitPropsBy".into(),
+                },
+            ],
+            source: ctx.runtime_import(RuntimeImport::Helpers, "../helpers"),
+        })
         .with_import(ImportDecl::value(
             [
                 "composeCvaFn",
@@ -93,11 +100,11 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
     const [htmlProps, aProps]: [Props, Props] = splitProps(restProps, normalizeHTMLProps.keys)
     const forwardedKeys = createMemo(() => Object.keys(aProps).filter((prop) => __shouldForwardProps__(prop)))
     const [forwardedProps, variantProps, bProps]: [Props, Props, Props] = splitProps(aProps, forwardedKeys(), variantKeys)
-    const cssPropKeys = createMemo(() => Object.keys(bProps).filter((prop) => isCssProperty(prop)))
-    const [styleProps, elementProps]: [Props, Props] = splitProps(bProps, cssPropKeys())
+    const splitStyles = createMemo((): Props[] => splitPropsBy(bProps, (prop) => isCssProperty(prop as string)))
+    const elementProps = () => splitStyles()[1]
 
     const classes = () => {
-      const [propStyles, cssStyles] = splitStyleProps(styleProps)
+      const [propStyles, cssStyles] = splitStyleProps(splitStyles()[0])
       const hasStyles = propStyles || cssStyles !== void 0
       if (localProps.unstyled) return cx(hasStyles && serializeSplitStyles(propStyles, cssStyles), localProps.class as string, localProps.className as string)
       if (configOrCva.__recipe__) {
@@ -121,9 +128,12 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
 
     return createComponent(
       Dynamic,
-      mergeProps(forwardedProps, elementProps, normalizeHTMLProps(htmlProps), {
+      mergeProps(elementProps, forwardedProps, normalizeHTMLProps(htmlProps), {
         get component() {
           return localProps.as as ValidComponent
+        },
+        get children() {
+          return aProps.children
         },
         get class() {
           return classes()

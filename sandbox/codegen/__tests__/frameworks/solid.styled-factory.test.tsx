@@ -1,5 +1,6 @@
 /** @jsxImportSource solid-js */
 import { render } from '@solidjs/testing-library'
+import { createSignal } from 'solid-js'
 import { describe, expect, test } from 'vitest'
 import { Box, Stack, styled } from '../../styled-system-solid/jsx'
 import { buttonWithCompoundVariants } from '../../styled-system-solid/recipes'
@@ -507,5 +508,67 @@ describe('styled factory defaultProps', () => {
         Close
       </button>
     `)
+  })
+})
+
+describe('styled factory reactivity', () => {
+  test('a style prop added after first render gets its class and stays off the element', () => {
+    const Div = styled('div')
+    const [on, setOn] = createSignal(false)
+
+    const { container } = render(() => <Div {...(on() ? { boxShadow: 'lg' } : {})} />)
+    const el = () => container.querySelector('div')!
+
+    expect(el().getAttribute('class')).toBe('')
+
+    setOn(true)
+    expect(el().getAttribute('class')).toBe('bx-sh_lg')
+    expect(el().hasAttribute('boxShadow')).toBe(false)
+
+    setOn(false)
+    expect(el().getAttribute('class')).toBe('')
+  })
+
+  test('children are not re-created when a style prop is added later', () => {
+    const Div = styled('div')
+    const [on, setOn] = createSignal(false)
+    let renders = 0
+    const Kid = () => {
+      renders++
+      return <span />
+    }
+
+    render(() => (
+      <Div {...(on() ? { boxShadow: 'lg' } : {})}>
+        <Kid />
+      </Div>
+    ))
+    const initial = renders
+
+    setOn(true)
+    setOn(false)
+    expect(renders).toBe(initial)
+  })
+
+  test('children are not re-created when shouldForwardProp keeps them back', () => {
+    const Div = styled('div', {}, { shouldForwardProp: () => false })
+    const [on, setOn] = createSignal(false)
+    let renders = 0
+    const Kid = () => {
+      renders++
+      return <span />
+    }
+
+    const { container } = render(() => (
+      <Div {...(on() ? { boxShadow: 'lg' } : {})}>
+        <Kid />
+      </Div>
+    ))
+    const initial = renders
+
+    setOn(true)
+    expect(container.querySelector('div')?.getAttribute('class')).toBe('bx-sh_lg')
+    setOn(false)
+    expect(renders).toBe(initial)
   })
 })

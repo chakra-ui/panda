@@ -372,4 +372,43 @@ describe('style context reactivity', () => {
     setVisual('outline')
     expect(label()).toBe('slot-button__root slot-button__root--visual_outline')
   })
+
+  test('a runtime sva slot root applies a variant turned on after first render', () => {
+    const card = createSlotRecipeContext(
+      sva({ slots: ['root'], variants: { elevated: { true: { root: { boxShadow: 'lg' } } } } }),
+    )
+    const CardRoot = card.withProvider('div', 'root')
+    const [elevated, setElevated] = createSignal(false)
+
+    const { container } = render(() => <CardRoot elevated={elevated()} />)
+    const root = () => container.querySelector('div')!
+
+    expect(root().getAttribute('class')).toBe('')
+
+    setElevated(true)
+    expect(root().getAttribute('class')).toBe('bx-sh_lg')
+    expect(root().hasAttribute('boxShadow')).toBe(false)
+
+    setElevated(false)
+    expect(root().getAttribute('class')).toBe('')
+  })
+
+  test('withRootProvider renders a tag name', () => {
+    const card = createSlotRecipeContext(sva({ slots: ['root'], base: { root: { color: 'red' } } }))
+    const CardRoot = card.withRootProvider('section')
+
+    const { container } = render(() => <CardRoot>hello</CardRoot>)
+
+    expect(container.querySelector('section')?.textContent).toBe('hello')
+  })
+
+  test('withRootProvider passes a component prop through to a custom component', () => {
+    const card = createSlotRecipeContext(sva({ slots: ['root'], base: {} }))
+    const Inner = (props: { component?: string }) => <div data-component={props.component} />
+    const CardRoot = card.withRootProvider(Inner)
+
+    const { container } = render(() => <CardRoot component="mine" />)
+
+    expect(container.querySelector('div')?.getAttribute('data-component')).toBe('mine')
+  })
 })
