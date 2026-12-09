@@ -98,6 +98,7 @@ pub struct JsxSourceFacts {
     pub callee_span: Option<Span>,
     pub args: Vec<ExpressionFacts>,
     pub factory_intrinsic: Option<String>,
+    pub styled_base: bool,
 }
 
 /// One opening-element attribute located from the AST.
@@ -676,6 +677,7 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
 
             let styled_base = resolved.styled.map(StyledBinding::composed_base);
             let styled_intrinsic = resolved.styled.map(|binding| binding.intrinsic.clone());
+            let has_styled_base = resolved.styled.is_some_and(StyledBinding::has_styles);
             let style = jsx_attributes_to_style_tree(
                 &element.attributes,
                 self.ctx.resolver,
@@ -754,16 +756,12 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
                 },
                 panda_owned,
                 style,
-                source: if retain {
-                    JsxSourceFacts {
-                        kind: JsxSourceKind::Element,
-                        factory_intrinsic: styled_intrinsic
-                            .or_else(|| factory_intrinsic_from_jsx_name(&element.name)),
-                        ..Default::default()
-                    }
-                } else {
-                    JsxSourceFacts::default()
-                },
+                source: element_source_facts(
+                    retain,
+                    styled_intrinsic,
+                    has_styled_base,
+                    &element.name,
+                ),
             });
         }
         walk::walk_jsx_element(self, jsx_el);
@@ -791,6 +789,23 @@ fn flatten_member<'a>(
             }
             JSXMemberExpressionObject::ThisExpression(_) => return None,
         }
+    }
+}
+
+fn element_source_facts(
+    retain: bool,
+    styled_intrinsic: Option<String>,
+    styled_base: bool,
+    name: &JSXElementName<'_>,
+) -> JsxSourceFacts {
+    if !retain {
+        return JsxSourceFacts::default();
+    }
+    JsxSourceFacts {
+        kind: JsxSourceKind::Element,
+        factory_intrinsic: styled_intrinsic.or_else(|| factory_intrinsic_from_jsx_name(name)),
+        styled_base,
+        ..Default::default()
     }
 }
 

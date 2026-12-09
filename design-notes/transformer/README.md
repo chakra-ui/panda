@@ -834,7 +834,8 @@ bare `styled.*`, so the fold lands on the same string there too.
 - exactly one `StyleSpread::Open`, from a bare identifier — re-reading `.className` off a call result
   would run it twice
 - no style source *before* that spread; one would lose to `props` at runtime but win in the
-  precomputed string
+  precomputed string. A folded `styled()` chain's `base` and style-only `defaultProps` count, since
+  they are prepended under the element's own props
 - no explicit `className`, and `helper.cx` not `false` — without `cx` there is no sound merge
 
 One accepted deviation: `<C {...props} css={x} />` used to drop `props.css` outright, because JSX

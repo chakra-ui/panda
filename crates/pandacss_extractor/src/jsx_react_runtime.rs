@@ -197,6 +197,7 @@ pub(crate) fn extract_call(
                     .filter_map(|argument| argument.as_expression())
                     .map(crate::transform_facts::expression_facts)
                     .collect(),
+                styled_base: false,
             }
         } else {
             crate::JsxSourceFacts::default()
