@@ -69,6 +69,7 @@ describeIfBuilt('@pandacss/compiler-wasm project', () => {
     expect(artifact?.files.map((file) => file.path)).toMatchInlineSnapshot(`
       [
         "types/tokens.d.ts",
+        "types/register.d.ts",
         "types/system.d.ts",
         "types/pattern.d.ts",
         "types/recipe.d.ts",
