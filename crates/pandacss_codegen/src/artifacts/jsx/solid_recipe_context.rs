@@ -32,6 +32,7 @@ pub(super) fn recipe_module(ctx: CodegenContext<'_>) -> Module {
                 "DataAttrs",
                 "ElementType",
                 "JsxFactoryOptions",
+                "JsxRecipeProps",
                 "UnstyledProps",
                 "WithForwardedProps",
             ],
@@ -98,6 +99,7 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
                 "DataAttrs",
                 "ElementType",
                 "JsxFactoryOptions",
+                "JsxRecipeProps",
                 "MaybeAccessor",
                 "UnstyledProps",
                 "WithForwardedProps",
@@ -142,6 +144,8 @@ pub(super) fn slot_resolve_props(mode: JsxStylePropsConfig) -> &'static str {
 
 const CREATE_RECIPE_CONTEXT_RUNTIME: &str = r"type Props = Record<string, unknown>
 
+type ContextFactoryOptions = JsxFactoryOptions<JsxRecipeProps<ElementType, {}>>
+
 function resolveRecipe(recipe: unknown): RecipeContextRecipe {
   if (recipe == null) throw new Error('createRecipeContext requires a recipe')
   if (typeof recipe === 'function') return recipe as RecipeContextRecipe
@@ -154,7 +158,7 @@ export function createRecipeContext<R extends RecipeContextRecipe>(recipeInput: 
   const usePropsContext = () => useContext(PropsContext)
 
   const withContext = (Component: ElementType, options?: JsxFactoryOptions<Props>) => {
-    const StyledComponent = __FACTORY__(Component, recipe as AnyRecipeDefinition, options)
+    const StyledComponent = __FACTORY__(Component, recipe as AnyRecipeDefinition, options as ContextFactoryOptions | undefined)
     const componentName = getDisplayName(Component as Parameters<typeof getDisplayName>[0])
 
     const WithContext = (inProps: Props) => {
@@ -176,7 +180,9 @@ export function createRecipeContext<R extends RecipeContextRecipe>(recipeInput: 
 
 const CREATE_SLOT_RECIPE_CONTEXT_RUNTIME: &str = r#"type Props = Record<string, unknown>
 
-type SlotStyles = Record<string, unknown> & { _classNameMap?: Record<string, string>; _variantProps?: Props }
+type ContextFactoryOptions = JsxFactoryOptions<JsxRecipeProps<ElementType, {}>>
+
+type SlotStyles = Record<string, unknown> & { _classNameMap?: Record<string, string> | undefined; _variantProps?: Props }
 
 interface SlotRecipeShape {
   splitVariantProps?: unknown
@@ -294,7 +300,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   }
 
   const withProvider = (Component: ElementType, slot: string, options?: SlotOptions) => {
-    const StyledComponent = __FACTORY__(Component, {}, options as JsxFactoryOptions<Props>)
+    const StyledComponent = __FACTORY__(Component, {}, options as ContextFactoryOptions | undefined)
     const WithProvider = (inProps: Props) => {
       const props = withPropsContext(inProps)
       const [variantProps, restProps] = slotRecipeFn.splitVariantProps(props)
@@ -342,7 +348,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   }
 
   const withContext = (Component: ElementType, slot: string, options?: SlotOptions) => {
-    const StyledComponent = __FACTORY__(Component, {}, options as JsxFactoryOptions<Props>)
+    const StyledComponent = __FACTORY__(Component, {}, options as ContextFactoryOptions | undefined)
     const componentName = getDisplayName(Component as Parameters<typeof getDisplayName>[0])
     const WithContext = (props: Props) => {
       const resolvedSlots = useSlotStylesContext(componentName, slot)

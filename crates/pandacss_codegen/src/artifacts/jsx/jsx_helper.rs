@@ -92,7 +92,6 @@ export const composeCvaFn = (cvaA: JsxRecipeFn | undefined, cvaB: JsxRecipeFn): 
   if (!cvaA && cvaB) return cvaB
   if ((cvaA!.__cva__ && cvaB.__cva__) || (cvaA!.__recipe__ && cvaB.__recipe__)) return cvaA!.merge(cvaB, cva)
   const error = new TypeError('Cannot merge cva with recipe. Please use either cva or recipe.')
-  TypeError.captureStackTrace?.(error)
   throw error
 }
 
