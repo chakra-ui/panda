@@ -1,4 +1,4 @@
-import { createNodeDriver } from '@pandacss/compiler'
+import { createNodeDriver, resolveWatchPath } from '@pandacss/compiler'
 import { type Diagnostic, type Driver, formatDiagnostic, type SourceChange } from '@pandacss/compiler-shared'
 import { extname, normalize, resolve } from 'node:path'
 import type { AtRule, ChildNode, Helpers, Message, Plugin, PluginCreator, Result, Root } from 'postcss'
@@ -236,7 +236,7 @@ function registerDependencies(driver: Driver, result: Result, cwd: string, paren
     result.messages.push(
       withPluginMetadata(
         createSourceDependency({
-          dir: normalize(resolve(cwd, source.base)),
+          dir: resolveWatchPath(normalize(resolve(cwd, source.base))),
           glob: source.pattern,
         }),
         parent,

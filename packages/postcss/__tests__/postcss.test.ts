@@ -464,6 +464,7 @@ async function setup(options: { createDelay?: () => Promise<void> } = {}) {
 
   vi.doMock('@pandacss/compiler', () => ({
     createNodeDriver,
+    resolveWatchPath: (path: string) => path,
   }))
 
   const { default: pandacss } = await import('../src/index')

@@ -6,6 +6,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -157,5 +158,37 @@ describe('@pandacss/rollup watch mode', () => {
     await rebuild
 
     expect(await waitForCss(dir, (css) => !css.includes('rebeccapurple'))).not.toContain('rebeccapurple')
+  })
+
+  it('rebuilds CSS for edits and new files in a package included through a node_modules symlink', async () => {
+    dir = createFixture('red')
+    const ui = join(dir, 'packages', 'ui')
+    mkdirSync(ui, { recursive: true })
+    writeFileSync(join(ui, 'Card.tsx'), APP('chartreuse'))
+    mkdirSync(join(dir, 'node_modules', '@acme'), { recursive: true })
+    symlinkSync(ui, join(dir, 'node_modules', '@acme', 'ui'))
+    writeFileSync(
+      join(dir, 'panda.config.ts'),
+      CONFIG.replace(
+        "include: ['./src/**/*.tsx'],",
+        "include: ['./src/**/*.tsx', './node_modules/@acme/ui/**/*.tsx'],",
+      ),
+    )
+    const watchedFiles: string[] = []
+    const started = startWatcher(dir, watchedFiles)
+    watcher = started.watcher
+    await started.ready
+    await waitForWatchRegistration(watcher, join(dir, 'src', 'App.tsx'))
+    expect(await waitForCss(dir, (css) => css.includes('chartreuse'))).toContain('chartreuse')
+
+    const edited = waitForBuild(watcher)
+    writeFileSync(join(ui, 'Card.tsx'), APP('orchid'))
+    await edited
+    expect(await waitForCss(dir, (css) => css.includes('orchid'))).toContain('orchid')
+
+    const created = waitForBuild(watcher)
+    writeFileSync(join(ui, 'Created.tsx'), APP('peru'))
+    await created
+    expect(await waitForCss(dir, (css) => css.includes('peru'))).toContain('peru')
   })
 })

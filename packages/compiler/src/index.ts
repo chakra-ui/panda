@@ -29,6 +29,7 @@ export type * from './types'
 
 export { analyzeSources, createUsageReport } from '@pandacss/compiler-shared'
 export { NodeDriver, createNodeDriver } from './driver'
+export { resolveWatchPath } from './watch-path'
 export type { NodeDriverOptions, WriteDesignSystemLibOptions, WriteDesignSystemLibResult } from './driver'
 
 const binding = loadNativeBinding() ?? fallback

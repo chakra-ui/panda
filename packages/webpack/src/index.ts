@@ -1,4 +1,4 @@
-import { createNodeDriver, type Diagnostic, type Driver } from '@pandacss/compiler'
+import { createNodeDriver, resolveWatchPath, type Diagnostic, type Driver } from '@pandacss/compiler'
 import { formatDiagnostic, withDiagnosticFile } from '@pandacss/compiler-shared'
 import { pandaTransformer } from '@pandacss/transformer'
 import type { Compiler } from 'webpack'
@@ -63,7 +63,7 @@ export class PandaWebpackPlugin {
       if (driver.isSourceFile(file)) driver.applyChange({ path: file, kind: 'unlink' })
     }
 
-    const sourceDirs = new Set(driver.watchTargets().dirs.map((dir) => driver.resolvePath(dir)))
+    const sourceDirs = new Set(driver.watchTargets().dirs.map((dir) => resolveWatchPath(driver.resolvePath(dir))))
     let sourceDirChanged = false
 
     for (const file of changed) {

@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -81,9 +90,17 @@ describe('@pandacss/webpack watch mode in a monorepo', () => {
     await expectSiblingPackageRebuild((dir) => JSON.stringify(join(dir, 'packages/ui/src/**/*.tsx')))
   })
 
-  async function expectSiblingPackageRebuild(include: (root: string) => string) {
+  it('rebuilds CSS for edits and new files in a package included through a node_modules symlink', async () => {
+    await expectSiblingPackageRebuild(() => `'./node_modules/@acme/ui/**/*.tsx'`, true)
+  })
+
+  async function expectSiblingPackageRebuild(include: (root: string) => string, linked = false) {
     const fixture = createMonorepo(include)
     root = fixture.root
+    if (linked) {
+      mkdirSync(join(fixture.app, 'node_modules', '@acme'), { recursive: true })
+      symlinkSync(fixture.ui, join(fixture.app, 'node_modules', '@acme', 'ui'))
+    }
     const started = startWatch(fixture.app)
     watching = started.watching
 

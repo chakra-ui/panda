@@ -470,6 +470,7 @@ async function setup() {
   const createSourceTransformer = vi.fn(() => driver.sourceTransformer)
 
   vi.doMock('@pandacss/compiler', () => ({
+    resolveWatchPath: (path: string) => path,
     createNodeDriver,
   }))
   vi.doMock('@pandacss/transformer', async (importOriginal) => ({

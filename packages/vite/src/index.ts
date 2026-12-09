@@ -1,4 +1,4 @@
-import { createNodeDriver, type Diagnostic, type Driver } from '@pandacss/compiler'
+import { createNodeDriver, resolveWatchPath, type Diagnostic, type Driver } from '@pandacss/compiler'
 import { createDiagnosticLog, type SourceChange } from '@pandacss/compiler-shared'
 import {
   createPandaSourcePluginHooks,
@@ -73,10 +73,11 @@ export function pandacss(options: PandaPluginOptions = {}): Plugin {
     const inputFile = inputId.split('?')[0] ?? inputId
     const watchTargets = driver.watchTargets()
     for (const file of watchTargets.files ?? driver.scan()) {
-      if (file !== inputFile) watch(file)
+      const path = resolveWatchPath(file)
+      if (path !== inputFile) watch(path)
     }
     for (const dir of watchTargets.dirs) {
-      watch(driver.resolvePath(dir))
+      watch(resolveWatchPath(driver.resolvePath(dir)))
     }
     for (const dep of watchTargets.config) {
       watch(driver.resolvePath(dep))
