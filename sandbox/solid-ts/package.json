@@ -28,6 +28,6 @@
     "vite-plugin-solid": "2.11.14"
   },
   "dependencies": {
-    "solid-js": "1.9.15"
+    "solid-js": "2.0.5"
   }
 }
