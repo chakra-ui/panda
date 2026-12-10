@@ -134,6 +134,37 @@ jobs:
       - name: Run compiler tests
         run: pnpm --filter @pandacss/compiler test
 
+  compiler-wasm-tests:
+    name: Compiler Wasm Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install
+        uses: ./.github/composite-actions/install
+        with:
+          ignore-scripts: 'true'
+
+      - name: Setup Rust
+        uses: ./.github/composite-actions/setup-rust
+        with:
+          cache-key: wasm
+
+      - name: Add wasm Rust target
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - name: Build wasm artifacts
+        run: pnpm --filter @pandacss/compiler-wasm build:wasm
+
+      - name: Run compiler-wasm tests
+        run: pnpm --filter @pandacss/compiler-wasm test
+
   types:
     name: TypeScript
     needs: build-native
