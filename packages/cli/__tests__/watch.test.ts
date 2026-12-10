@@ -78,6 +78,29 @@ describe('watch helpers', () => {
     }
   })
 
+  it('ignores the outdir as a plain path so Windows backslashes never reach the glob compiler', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'panda-watch-'))
+    const outdir = 'C:\\project\\styled-system'
+    vi.mocked(parcelWatcher.subscribe).mockResolvedValue({ unsubscribe: () => Promise.resolve() })
+
+    const stop = await startProjectWatch({
+      driver: { watchTargets: () => ({ config: [], dirs: [dir] }), isConfigFile: () => false } as any,
+      cwd: dir,
+      outdir,
+      onSourceChange: vi.fn(),
+      onConfigChange: vi.fn(),
+    })
+
+    try {
+      const ignore = vi.mocked(parcelWatcher.subscribe).mock.lastCall![2]!.ignore!
+      expect(ignore).toContain(outdir)
+      expect(ignore.filter((entry) => entry.includes('styled-system'))).toEqual([outdir])
+    } finally {
+      await stop()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('debounces multiple events into one batch', async () => {
     vi.useFakeTimers()
     const calls: string[][] = []

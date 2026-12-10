@@ -1,0 +1,46 @@
+name: Watch
+
+on:
+  push:
+    branches:
+      - v2
+    paths:
+      - '.github/workflows/watch.yml'
+      - 'packages/cli/src/watch.ts'
+      - 'packages/cli/__tests__/watch-native.test.ts'
+      - 'pnpm-lock.yaml'
+  pull_request:
+    branches:
+      - v2
+    paths:
+      - '.github/workflows/watch.yml'
+      - 'packages/cli/src/watch.ts'
+      - 'packages/cli/__tests__/watch-native.test.ts'
+      - 'pnpm-lock.yaml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/v2' }}
+
+jobs:
+  test:
+    name: Watch Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest
+          - windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install
+        uses: ./.github/composite-actions/install
+        with:
+          ignore-scripts: 'true'
+
+      - name: Run watch tests
+        run: pnpm test packages/cli/__tests__/watch-native.test.ts
