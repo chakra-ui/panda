@@ -1,5 +1,20 @@
 # @pandacss/config
 
+## 2.7.0
+
+### Minor Changes
+
+- 9c2f69d: Add `jsxFramework: 'solid-v2'` to generate JSX for Solid 2. It imports from `solid-js` and `@solidjs/web`,
+  and uses Solid 2's `merge`, `omit` and context providers. Keep `jsxFramework: 'solid'` for Solid 1.
+
+### Patch Changes
+
+- f7ecf2e: Fix `import.meta.dirname` and `import.meta.filename` in the config pointing at Panda's bundled copy.
+- Updated dependencies [af5cf02]
+- Updated dependencies [9c2f69d]
+  - @pandacss/compiler-shared@2.7.0
+  - @pandacss/types@2.7.0
+
 ## 2.6.0
 
 ### Patch Changes

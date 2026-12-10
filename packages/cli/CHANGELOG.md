@@ -1,5 +1,34 @@
 # @pandacss/cli
 
+## 2.7.0
+
+### Minor Changes
+
+- 9c2f69d: Add `jsxFramework: 'solid-v2'` to generate JSX for Solid 2. It imports from `solid-js` and `@solidjs/web`,
+  and uses Solid 2's `merge`, `omit` and context providers. Keep `jsxFramework: 'solid'` for Solid 1.
+
+### Patch Changes
+
+- d93c544: Fix `--watch` crashing on Windows right after the first build with `regex_error(error_escape)`.
+- Updated dependencies [f7ecf2e]
+- Updated dependencies [06c1549]
+- Updated dependencies [76e9615]
+- Updated dependencies [67c2266]
+- Updated dependencies [ed0d9e8]
+- Updated dependencies [b54d2a9]
+- Updated dependencies [a04b413]
+- Updated dependencies [a04b413]
+- Updated dependencies [af5cf02]
+- Updated dependencies [dec86e2]
+- Updated dependencies [9c2f69d]
+- Updated dependencies [ea01d96]
+- Updated dependencies [e9b1280]
+- Updated dependencies [f3a1819]
+  - @pandacss/config@2.7.0
+  - @pandacss/compiler@2.7.0
+  - @pandacss/compiler-shared@2.7.0
+  - @pandacss/types@2.7.0
+
 ## 2.6.0
 
 ### Patch Changes

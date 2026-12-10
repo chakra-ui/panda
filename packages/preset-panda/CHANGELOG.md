@@ -1,5 +1,12 @@
 # @pandacss/preset-panda
 
+## 2.7.0
+
+### Patch Changes
+
+- Updated dependencies [9c2f69d]
+  - @pandacss/types@2.7.0
+
 ## 2.6.0
 
 ### Patch Changes

@@ -1,5 +1,31 @@
 # @pandacss/dev
 
+## 2.7.0
+
+### Patch Changes
+
+- 61c449c: The `panda-css-theming` agent skill now covers several Panda builds on one page, such as Module Federation
+  hosts and remotes: one prefix per build, and the design system kept out of `shared`.
+- Updated dependencies [f7ecf2e]
+- Updated dependencies [06c1549]
+- Updated dependencies [76e9615]
+- Updated dependencies [67c2266]
+- Updated dependencies [ed0d9e8]
+- Updated dependencies [b54d2a9]
+- Updated dependencies [a04b413]
+- Updated dependencies [a04b413]
+- Updated dependencies [dec86e2]
+- Updated dependencies [9c2f69d]
+- Updated dependencies [ea01d96]
+- Updated dependencies [e9b1280]
+- Updated dependencies [f3a1819]
+- Updated dependencies [d93c544]
+  - @pandacss/config@2.7.0
+  - @pandacss/compiler@2.7.0
+  - @pandacss/types@2.7.0
+  - @pandacss/cli@2.7.0
+  - @pandacss/postcss@2.7.0
+
 ## 2.6.0
 
 ### Patch Changes

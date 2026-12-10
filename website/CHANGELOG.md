@@ -1,5 +1,13 @@
 # website
 
+## 1.0.11
+
+### Patch Changes
+
+- @pandacss/preset-base@2.7.0
+  - @pandacss/preset-panda@2.7.0
+  - @pandacss/preset-typography@2.7.0
+
 ## 1.0.10
 
 ### Patch Changes

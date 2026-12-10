@@ -1,5 +1,38 @@
 # @pandacss/compiler
 
+## 2.7.0
+
+### Minor Changes
+
+- 9c2f69d: Add `jsxFramework: 'solid-v2'` to generate JSX for Solid 2. It imports from `solid-js` and `@solidjs/web`,
+  and uses Solid 2's `merge`, `omit` and context providers. Keep `jsxFramework: 'solid'` for Solid 1.
+
+### Patch Changes
+
+- 06c1549: Fix apps that use a design system missing their own types (like keyframes) and failing with TS7016 on
+  `recipes/runtime`. Run `panda codegen --clean` once to remove the old file.
+- 76e9615: Fix style helpers that return an `undefined` value generating no CSS.
+- 67c2266: Fix type errors in the generated JSX files with `outExtension: 'ts'` for React, Preact, Vue and Solid.
+- ed0d9e8: `get_recipes` now returns each recipe's `description` and `defaultVariants`, and filtering by `name` returns
+  only that recipe.
+- b54d2a9: Fixed Solid components made with `styled()` and a recipe staying in memory after they unmount.
+- a04b413: Fix `no-dynamic-styling` reporting `pattern.raw()` calls used as a whole style.
+- a04b413: Fix `no-dynamic-styling` reporting values whose property `staticCss` covers with `['*']`.
+- dec86e2: Fix Solid style props added after the first render being ignored, and `withRootProvider` crashing on a tag
+  name.
+- ea01d96: Fix edits and new files in an `include` path through a `node_modules` symlink not being picked up in watch
+  mode.
+- e9b1280: Source transforms now render a pattern component as its `jsxElement`. `<LinkOverlay href="/x">` becomes an
+  `a` instead of a `div`, and your own patterns keep the element you set.
+- f3a1819: Fix the `css` prop not overriding a styled component's base style through a `{...props}` wrapper with
+  `transform: true`.
+- Updated dependencies [f7ecf2e]
+- Updated dependencies [af5cf02]
+- Updated dependencies [9c2f69d]
+  - @pandacss/config@2.7.0
+  - @pandacss/compiler-shared@2.7.0
+  - @pandacss/types@2.7.0
+
 ## 2.6.0
 
 ### Minor Changes
