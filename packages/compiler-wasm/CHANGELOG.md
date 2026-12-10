@@ -1,5 +1,24 @@
 # @pandacss/compiler-wasm
 
+## 2.7.0
+
+### Minor Changes
+
+- 9c2f69d: Add `jsxFramework: 'solid-v2'` to generate JSX for Solid 2. It imports from `solid-js` and `@solidjs/web`,
+  and uses Solid 2's `merge`, `omit` and context providers. Keep `jsxFramework: 'solid'` for Solid 1.
+
+### Patch Changes
+
+- b54d2a9: Fixed Solid components made with `styled()` and a recipe staying in memory after they unmount.
+- a04b413: Fix `no-dynamic-styling` reporting `pattern.raw()` calls used as a whole style.
+- a04b413: Fix `no-dynamic-styling` reporting values whose property `staticCss` covers with `['*']`.
+- e9b1280: Source transforms now render a pattern component as its `jsxElement`. `<LinkOverlay href="/x">` becomes an
+  `a` instead of a `div`, and your own patterns keep the element you set.
+- Updated dependencies [af5cf02]
+- Updated dependencies [9c2f69d]
+  - @pandacss/compiler-shared@2.7.0
+  - @pandacss/types@2.7.0
+
 ## 2.6.0
 
 ### Patch Changes

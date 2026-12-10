@@ -1,5 +1,29 @@
 # @pandacss/eslint-plugin
 
+## 2.7.0
+
+### Patch Changes
+
+- a04b413: Fix `no-dynamic-styling` reporting `pattern.raw()` calls used as a whole style.
+- a04b413: Fix `no-dynamic-styling` reporting values whose property `staticCss` covers with `['*']`.
+- Updated dependencies [f7ecf2e]
+- Updated dependencies [06c1549]
+- Updated dependencies [76e9615]
+- Updated dependencies [67c2266]
+- Updated dependencies [ed0d9e8]
+- Updated dependencies [b54d2a9]
+- Updated dependencies [a04b413]
+- Updated dependencies [a04b413]
+- Updated dependencies [af5cf02]
+- Updated dependencies [dec86e2]
+- Updated dependencies [9c2f69d]
+- Updated dependencies [ea01d96]
+- Updated dependencies [e9b1280]
+- Updated dependencies [f3a1819]
+  - @pandacss/config@2.7.0
+  - @pandacss/compiler@2.7.0
+  - @pandacss/compiler-shared@2.7.0
+
 ## 2.6.0
 
 ### Minor Changes

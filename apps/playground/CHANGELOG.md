@@ -1,5 +1,23 @@
 # playground
 
+## 0.1.11
+
+### Patch Changes
+
+- Updated dependencies [f7ecf2e]
+- Updated dependencies [b54d2a9]
+- Updated dependencies [a04b413]
+- Updated dependencies [a04b413]
+- Updated dependencies [af5cf02]
+- Updated dependencies [9c2f69d]
+- Updated dependencies [e9b1280]
+  - @pandacss/config@2.7.0
+  - @pandacss/compiler-wasm@2.7.0
+  - @pandacss/compiler-shared@2.7.0
+  - @pandacss/preset-base@2.7.0
+  - @pandacss/preset-panda@2.7.0
+  - @pandacss/preset-typography@2.7.0
+
 ## 0.1.10
 
 ### Patch Changes
