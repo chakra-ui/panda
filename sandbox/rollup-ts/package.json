@@ -24,7 +24,7 @@
     "@types/react-dom": "19.2.7",
     "rollup": "^4.0.0",
     "rollup-plugin-esbuild": "^6.0.0",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "rolldown": "latest"
   }
 }

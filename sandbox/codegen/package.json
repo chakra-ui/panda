@@ -43,7 +43,7 @@
     "preact": "10.29.8",
     "solid-js": "1.9.15",
     "tsx": "4.20.6",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite": "7.3.6",
     "vitest": "4.1.11",
     "vite-plugin-solid": "2.11.14",
