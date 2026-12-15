@@ -329,8 +329,8 @@ parent element, and use any of the `_group*` modifiers on the child element.
 </div>
 ```
 
-This modifer for every pseudo class modifiers like `_groupHover`, `_groupActive`, `_groupFocus`, and `_groupDisabled`,
-etc.
+The available group modifiers are `_groupHover`, `_groupFocus`, `_groupFocusWithin`, `_groupFocusVisible`,
+`_groupActive`, `_groupDisabled`, `_groupChecked`, `_groupExpanded`, and `_groupInvalid`.
 
 ## Sibling Selectors
 
@@ -535,7 +535,7 @@ function Demo() {
 Here's a list of all the condition shortcuts you can use in Panda:
 
 | Condition name         | Selector                                                                                         |
-| ---------------------- | -------------------------------------------------------------------------------------------------|
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
 | \_hover                | `&:is(:hover, [data-hover])`                                                                     |
 | \_focus                | `&:is(:focus, [data-focus])`                                                                     |
 | \_focusWithin          | `&:focus-within`                                                                                 |
