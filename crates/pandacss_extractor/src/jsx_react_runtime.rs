@@ -1,4 +1,6 @@
-use oxc_ast::ast::{BindingPattern, CallExpression, Expression, Program, VariableDeclarator};
+use oxc_ast::ast::{
+    BindingPattern, CallExpression, Expression, ObjectPropertyKind, Program, VariableDeclarator,
+};
 use oxc_ast_visit::Visit;
 use oxc_span::GetSpan;
 use rustc_hash::FxHashSet;
@@ -124,6 +126,33 @@ impl ReactRuntimeImports {
     }
 }
 
+/// Spans of `{ css: cssProp }` values forwarding the component's own prop.
+fn forwarded_css_props(props: &Expression<'_>, ctx: &VisitorContext<'_, '_>) -> Vec<crate::Span> {
+    let mut forwarded = Vec::new();
+    let (Expression::ObjectExpression(object), Some(resolver)) = (
+        props.get_inner_expression(),
+        crate::dynamic_values::forwarding_resolver(ctx.config, ctx.resolver),
+    ) else {
+        return forwarded;
+    };
+    for property in &object.properties {
+        if let ObjectPropertyKind::ObjectProperty(property) = property
+            && !property.computed
+            && property
+                .key
+                .static_name()
+                .is_some_and(|key| crate::matcher::is_css_prop_name(&key))
+        {
+            crate::dynamic_values::collect_forwarded_css_props(
+                &property.value,
+                resolver,
+                &mut forwarded,
+            );
+        }
+    }
+    forwarded
+}
+
 pub(crate) fn extract_call(
     call: &CallExpression<'_>,
     ctx: &VisitorContext<'_, '_>,
@@ -156,6 +185,7 @@ pub(crate) fn extract_call(
             resolved.panda_owned,
             resolved.emit_empty,
             style.as_ref(),
+            &forwarded_css_props(props, ctx),
             out,
         );
     }

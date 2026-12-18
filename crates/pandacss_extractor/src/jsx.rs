@@ -8,7 +8,7 @@ use crate::{
     dynamic_values,
     extract::VerboseFacts,
     jsx_react_runtime,
-    matcher::member_display,
+    matcher::{is_css_prop_name, member_display},
     source_refs::{StyleSourceOwner, StyleSourceOwnerKind, collect_jsx_attribute_source_refs},
     span_from_oxc,
     style_tree::{
@@ -644,6 +644,36 @@ impl Extractor<'_, '_, '_> {
     }
 }
 
+impl Extractor<'_, '_, '_> {
+    /// Spans of `css={cssProp}` / `css={[base, cssProp]}` values forwarding the component's own prop.
+    fn forwarded_css_attributes(&self, attributes: &[JSXAttributeItem<'_>]) -> Vec<Span> {
+        let mut forwarded = Vec::new();
+        let Some(resolver) =
+            dynamic_values::forwarding_resolver(self.ctx.config, self.ctx.resolver)
+        else {
+            return forwarded;
+        };
+        for attribute in attributes {
+            let JSXAttributeItem::Attribute(attribute) = attribute else {
+                continue;
+            };
+            let (
+                JSXAttributeName::Identifier(name),
+                Some(JSXAttributeValue::ExpressionContainer(value)),
+            ) = (&attribute.name, &attribute.value)
+            else {
+                continue;
+            };
+            if let Some(value) = value.expression.as_expression()
+                && is_css_prop_name(&name.name)
+            {
+                dynamic_values::collect_forwarded_css_props(value, resolver, &mut forwarded);
+            }
+        }
+        forwarded
+    }
+}
+
 impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
         let mut dynamic_style_values = Vec::new();
@@ -692,14 +722,18 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
                 retain_style_tree_props(tree, &|key| props.contains(key));
             }
             let kind = jsx_kind(&self.ctx.config.matchers, &tag_name, &alias);
-            if let Some(verbose) = self.verbose.as_deref_mut() {
-                dynamic_values::collect_jsx(
-                    kind,
-                    panda_owned,
-                    emit_empty,
-                    style.as_ref(),
-                    &mut verbose.dynamic_style_values,
-                );
+            if self.verbose.is_some() {
+                let forwarded = self.forwarded_css_attributes(&element.attributes);
+                if let Some(verbose) = self.verbose.as_deref_mut() {
+                    dynamic_values::collect_jsx(
+                        kind,
+                        panda_owned,
+                        emit_empty,
+                        style.as_ref(),
+                        &forwarded,
+                        &mut verbose.dynamic_style_values,
+                    );
+                }
             }
             let retain = self.retain_transform_facts;
             let retention = if retain {

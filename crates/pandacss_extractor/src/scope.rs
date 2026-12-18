@@ -29,6 +29,7 @@ use crate::cross_file::{CrossFileContext, ExportEntry};
 use crate::deferred_value::{self, DeferredValue};
 use crate::extract::{CrossFileDependency, UnresolvedCrossFileDependency};
 use crate::literal::expression_to_literal;
+use crate::matcher::is_css_prop_name;
 use crate::matcher::{MatchCategory, MatchedImport, Matchers};
 use crate::pure_fn::{
     OwnedPureFn, apply_pure_fn, fold_call_args, lower_callable_expr, lower_function,
@@ -419,6 +420,103 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
                 declarator.init.as_ref()
             }
             _ => None,
+        }
+    }
+
+    /// `true` when `expr` is a component's own `css` / `*Css` prop: `{ css: cssProp }`,
+    /// `{ bodyCss }` or `props.css`. Panda extracts that prop where the component is used.
+    pub(crate) fn is_forwarded_css_prop(&self, expr: &Expression<'_>) -> bool {
+        match expr.get_inner_expression() {
+            Expression::Identifier(ident) => self
+                .symbol_for_identifier(ident)
+                .is_some_and(|symbol| self.is_destructured_css_prop(symbol)),
+            Expression::StaticMemberExpression(member) => {
+                is_css_prop_name(&member.property.name)
+                    && matches!(&member.object, Expression::Identifier(object)
+                        if self.symbol_for_identifier(object).is_some_and(|symbol| self.is_props_param(symbol)))
+            }
+            _ => false,
+        }
+    }
+
+    fn is_destructured_css_prop(&self, symbol_id: SymbolId) -> bool {
+        if self.semantic.scoping().symbol_is_mutated(symbol_id) {
+            return false;
+        }
+        let pattern = match self.semantic.symbol_declaration(symbol_id).kind() {
+            AstKind::FormalParameter(param) if self.is_component_props(param) => &param.pattern,
+            AstKind::VariableDeclarator(declarator) => match &declarator.init {
+                Some(Expression::Identifier(init))
+                    if self
+                        .symbol_for_identifier(init)
+                        .is_some_and(|symbol| self.is_props_param(symbol)) =>
+                {
+                    &declarator.id
+                }
+                _ => return false,
+            },
+            _ => return false,
+        };
+        let BindingPattern::ObjectPattern(object) = pattern else {
+            return false;
+        };
+        object.properties.iter().any(|property| {
+            let binding = match &property.value {
+                BindingPattern::AssignmentPattern(assignment) => &assignment.left,
+                value => value,
+            };
+            matches!(binding, BindingPattern::BindingIdentifier(id) if id.symbol_id.get() == Some(symbol_id))
+                && binding_property_key(&property.key, property.computed, Some(self))
+                    .is_some_and(|key| is_css_prop_name(&key))
+        })
+    }
+
+    /// A plain first parameter, like `props` in `function Card(props)`.
+    fn is_props_param(&self, symbol_id: SymbolId) -> bool {
+        !self.semantic.scoping().symbol_is_mutated(symbol_id)
+            && matches!(self.semantic.symbol_declaration(symbol_id).kind(), AstKind::FormalParameter(param)
+            if self.is_component_props(param) && matches!(param.pattern, BindingPattern::BindingIdentifier(_)))
+    }
+
+    /// The first parameter of a component, whose call sites are JSX that Panda extracts.
+    fn is_component_props(&self, param: &oxc_ast::ast::FormalParameter<'_>) -> bool {
+        let nodes = self.semantic.nodes();
+        let params_id = nodes.parent_id(param.node_id.get());
+        let AstKind::FormalParameters(params) = nodes.kind(params_id) else {
+            return false;
+        };
+        params
+            .items
+            .first()
+            .is_some_and(|first| first.span == param.span)
+            && self.is_component_function(nodes.parent_id(params_id))
+    }
+
+    /// Named like a component (`function Card`, `const Card = () => …`), wrapped in
+    /// `memo` / `forwardRef` / Qwik's `component$`, or an anonymous default export.
+    fn is_component_function(&self, function_id: oxc_semantic::NodeId) -> bool {
+        let nodes = self.semantic.nodes();
+        let own_name = match nodes.kind(function_id) {
+            AstKind::Function(function) => function.id.as_ref().map(|id| id.name.as_str()),
+            AstKind::ArrowFunctionExpression(_) => None,
+            _ => return false,
+        };
+        if let Some(name) = own_name {
+            return is_component_name(name);
+        }
+        match nodes.parent_kind(function_id) {
+            AstKind::VariableDeclarator(declarator) => matches!(&declarator.id,
+                BindingPattern::BindingIdentifier(id) if is_component_name(&id.name)),
+            AstKind::CallExpression(call) => {
+                let callee = match call.callee.get_inner_expression() {
+                    Expression::Identifier(ident) => ident.name.as_str(),
+                    Expression::StaticMemberExpression(member) => member.property.name.as_str(),
+                    _ => return false,
+                };
+                matches!(callee, "memo" | "forwardRef" | "component$")
+            }
+            AstKind::ExportDefaultDeclaration(_) => true,
+            _ => false,
         }
     }
 
@@ -1534,6 +1632,10 @@ fn resolve_pattern_path(
             }
         }
     }
+}
+
+fn is_component_name(name: &str) -> bool {
+    name.starts_with(|first: char| first.is_ascii_uppercase())
 }
 
 pub(crate) fn binding_property_key(

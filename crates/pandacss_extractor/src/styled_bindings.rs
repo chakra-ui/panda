@@ -244,7 +244,7 @@ fn default_prop_styles(
 /// `unstyled`, and the `css` prop, which the runtime replaces wholesale instead
 /// of merging per key — has to keep the runtime component.
 fn is_foldable_style_prop(prop: &str, ctx: &VisitorContext<'_, '_>) -> bool {
-    if prop == "css" || prop.ends_with("Css") {
+    if crate::matcher::is_css_prop_name(prop) {
         return false;
     }
     // An unconfigured set means "unknown", not "everything": without the

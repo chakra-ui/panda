@@ -195,6 +195,20 @@ pub struct ExtractorConfig {
     pub cross_file: Option<crate::CrossFileResolver>,
 }
 
+impl ExtractorConfig {
+    /// Whether `css` / `*Css` props are extracted where a component is used.
+    #[must_use]
+    pub(crate) fn extracts_component_css_props(&self) -> bool {
+        self.has_jsx_framework && self.jsx.style_props != JsxStyleProps::None
+    }
+}
+
+/// `css` or a named-part prop like `rootCss`, which takes a style object.
+#[must_use]
+pub(crate) fn is_css_prop_name(name: &str) -> bool {
+    name == "css" || name.ends_with("Css")
+}
+
 impl Default for ExtractorConfig {
     fn default() -> Self {
         Self::new(Matchers::default())
@@ -366,12 +380,9 @@ impl JsxExtractionConfig {
                     || self.valid_style_props.is_empty()
                     || self.valid_style_props.contains(prop_name)
                     || is_css_property(prop_name)
-                    || prop_name == "css"
-                    || prop_name.ends_with("Css")
+                    || is_css_prop_name(prop_name)
             }
-            JsxStyleProps::Minimal => {
-                is_component_prop || prop_name == "css" || prop_name.ends_with("Css")
-            }
+            JsxStyleProps::Minimal => is_component_prop || is_css_prop_name(prop_name),
             JsxStyleProps::None => is_component_prop,
         }
     }
@@ -402,10 +413,7 @@ impl JsxExtractionConfig {
     pub(crate) fn retain_style_values(&self, data: &mut Literal) {
         if let Literal::Object(entries) = data {
             entries.retain(|(key, value)| {
-                key == "css"
-                    || key.ends_with("Css")
-                    || self.is_condition_key(key)
-                    || self.is_style_value(value)
+                is_css_prop_name(key) || self.is_condition_key(key) || self.is_style_value(value)
             });
         }
     }

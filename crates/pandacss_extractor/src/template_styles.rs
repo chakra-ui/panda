@@ -286,18 +286,17 @@ impl TemplateContext<'_> {
         };
         let mut dynamic = dynamic.borrow_mut();
         let kind = crate::jsx::jsx_kind(&self.config.matchers, &resolved.name, &resolved.alias);
-        if !dynamic_values::reports_jsx_tag(kind, resolved.panda_owned, resolved.emit_empty) {
-            dynamic.truncate(before);
-            return;
-        }
-        if let Some(props) = resolved.props {
-            let added = dynamic.split_off(before);
-            dynamic.extend(
-                added
-                    .into_iter()
-                    .filter(|value| value.path.first().is_some_and(|key| props.contains(key))),
-            );
-        }
+        let added = dynamic.split_off(before);
+        dynamic.extend(added.into_iter().filter(|value| {
+            dynamic_values::reports_jsx_value(
+                kind,
+                resolved.panda_owned,
+                resolved.emit_empty,
+                &value.path,
+            ) && resolved
+                .props
+                .is_none_or(|props| value.path.first().is_some_and(|key| props.contains(key)))
+        }));
     }
 
     fn record_dynamic_attr(

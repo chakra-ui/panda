@@ -5,8 +5,9 @@ use oxc_span::GetSpan;
 use serde::Serialize;
 
 use crate::literal::{expression_to_literal, property_key_to_string};
+use crate::matcher::is_css_prop_name;
 use crate::style_tree::{OpenSpreadKind, StyleSpread, StyleTree};
-use crate::{JsxKind, MatchCategory, Resolver, Span, span_from_oxc};
+use crate::{ExtractorConfig, JsxKind, MatchCategory, Resolver, Span, span_from_oxc};
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -29,6 +30,7 @@ pub(crate) fn collect_call(
     category: MatchCategory,
     arguments: &[Argument<'_>],
     trees: &[Option<StyleTree>],
+    forwarded: &[Span],
     out: &mut Vec<DynamicStyleValue>,
 ) {
     let whole_arguments = match category {
@@ -36,6 +38,7 @@ pub(crate) fn collect_call(
         MatchCategory::Jsx => false,
         MatchCategory::Recipe | MatchCategory::Tokens => return,
     };
+    let before = out.len();
     for (argument, tree) in arguments.iter().zip(trees) {
         match tree {
             Some(tree) => collect_tree(tree, &mut Vec::new(), out),
@@ -47,10 +50,19 @@ pub(crate) fn collect_call(
             None => {}
         }
     }
+    drop_forwarded(out, before, forwarded);
 }
 
-pub(crate) fn reports_jsx_tag(kind: JsxKind, panda_owned: bool, configured: bool) -> bool {
-    kind != JsxKind::Recipe && (panda_owned || configured)
+/// Panda-owned and configured tags report every style prop. Any other component, recipe
+/// tags included, reports only its `css` / `*Css` props, which Panda extracts everywhere.
+pub(crate) fn reports_jsx_value(
+    kind: JsxKind,
+    panda_owned: bool,
+    configured: bool,
+    path: &[String],
+) -> bool {
+    (kind != JsxKind::Recipe && (panda_owned || configured))
+        || path.first().is_some_and(|prop| is_css_prop_name(prop))
 }
 
 pub(crate) fn collect_jsx(
@@ -58,14 +70,64 @@ pub(crate) fn collect_jsx(
     panda_owned: bool,
     configured: bool,
     tree: Option<&StyleTree>,
+    forwarded: &[Span],
     out: &mut Vec<DynamicStyleValue>,
 ) {
-    if !reports_jsx_tag(kind, panda_owned, configured) {
+    let Some(tree) = tree else {
+        return;
+    };
+    let before = out.len();
+    collect_tree(tree, &mut Vec::new(), out);
+    let added = out.split_off(before);
+    out.extend(added.into_iter().filter(|value| {
+        reports_jsx_value(kind, panda_owned, configured, &value.path)
+            && !forwarded.contains(&value.span)
+    }));
+}
+
+/// The resolver to find forwarded `css` / `*Css` props with, when call sites pass them
+/// through Panda. Otherwise a forwarded prop is the only place its styles are written.
+pub(crate) fn forwarding_resolver<'r, 'a, 'cb>(
+    config: &ExtractorConfig,
+    resolver: Option<&'r Resolver<'a, 'cb>>,
+) -> Option<&'r Resolver<'a, 'cb>> {
+    resolver.filter(|_| config.extracts_component_css_props())
+}
+
+/// Spans in a style value that are the enclosing component's own `css` / `*Css` prop:
+/// `cssProp`, or an item of `[base, cssProp]`.
+pub(crate) fn collect_forwarded_css_props(
+    value: &Expression<'_>,
+    resolver: &Resolver<'_, '_>,
+    out: &mut Vec<Span>,
+) {
+    let mut push = |expr: &Expression<'_>| {
+        if resolver.is_forwarded_css_prop(expr) {
+            out.push(span_from_oxc(expr.span()));
+        }
+    };
+    match value.get_inner_expression() {
+        Expression::ArrayExpression(array) => {
+            for element in &array.elements {
+                if let Some(element) = element.as_expression() {
+                    push(element);
+                }
+            }
+        }
+        _ => push(value),
+    }
+}
+
+fn drop_forwarded(out: &mut Vec<DynamicStyleValue>, before: usize, forwarded: &[Span]) {
+    if forwarded.is_empty() {
         return;
     }
-    if let Some(tree) = tree {
-        collect_tree(tree, &mut Vec::new(), out);
-    }
+    let added = out.split_off(before);
+    out.extend(
+        added
+            .into_iter()
+            .filter(|value| !forwarded.contains(&value.span)),
+    );
 }
 
 pub(crate) fn collect_literal_container(

@@ -23,6 +23,26 @@ ruleTester.run('no-dynamic-styling', {
     { filename: 'app.tsx', code: "import { token } from '@panda/tokens'\ntoken(path)" },
     { filename: 'app.tsx', code: withJsx('const a = <Button size={size} />') },
     { filename: 'app.tsx', code: "import { Icon } from 'icons'\nconst a = <Icon color={tone} />" },
+    {
+      filename: 'app.tsx',
+      code: withCss(
+        'export function Card({ css: cssProp, rootCss, ...props }) {',
+        "  return <div className={css({ bg: 'red' }, cssProp, rootCss)} {...props} />",
+        '}',
+      ),
+    },
+    {
+      filename: 'app.tsx',
+      code: withCss("export const Card = (props) => <p className={css({ p: '4' }, props.css)} />"),
+    },
+    {
+      filename: 'app.tsx',
+      code: withJsx(
+        'export function Card({ css: cssProp, bodyCss }) {',
+        "  return <styled.div css={cssProp}><Inner css={[{ p: '2' }, bodyCss]} /></styled.div>",
+        '}',
+      ),
+    },
   ],
   invalid: [
     {
@@ -61,6 +81,11 @@ ruleTester.run('no-dynamic-styling', {
     },
     {
       filename: 'app.tsx',
+      code: "import { Icon } from 'icons'\nconst a = <Icon color={tone} css={{ bg: surface }} />",
+      errors: [{ messageId: 'value', line: 2, column: 41 }],
+    },
+    {
+      filename: 'app.tsx',
       code: withJsx('const a = <styled.div color={tone} css={{ bg: surface }} />'),
       errors: [
         { messageId: 'value', line: 2 },
@@ -77,7 +102,14 @@ const noJsxTester = await createPandaRuleTester(`export default {
 
 noJsxTester.run('no-dynamic-styling', {
   valid: [],
-  invalid: [{ filename: 'app.tsx', code: withCss('css(styles)'), errors: [{ messageId: 'argument' }] }],
+  invalid: [
+    { filename: 'app.tsx', code: withCss('css(styles)'), errors: [{ messageId: 'argument' }] },
+    {
+      filename: 'app.tsx',
+      code: withCss('export const Card = ({ css: cssProp }) => <div className={css(cssProp)} />'),
+      errors: [{ messageId: 'argument' }],
+    },
+  ],
 })
 
 noJsxTester.run('extraction-diagnostics', {
@@ -130,6 +162,65 @@ patternsTester.run('no-dynamic-styling', {
       filename: 'app.tsx',
       code: withPatterns('css({ _hover: { colorPalette: palette } })'),
       errors: [{ messageId: 'value' }],
+    },
+  ],
+})
+
+const forwardedCssTester = await createPandaRuleTester(`export default {
+  outdir: 'styled-system',
+  jsxFramework: 'react',
+  jsxStyleProps: 'minimal',
+  importMap: { css: ['@panda/css'] },
+  patterns: {
+    extend: {
+      components: { jsx: ['Card', 'Panel'], transform: (props) => props },
+    },
+  },
+}`)
+
+const cardAndPanel = [
+  'export function Card({ css: cssProp, ...props }) {',
+  "  return <div className={css({ bg: 'red' }, cssProp)} {...props} />",
+  '}',
+  'export function Panel({ bodyCss, children }) {',
+  "  return <p className={css({ p: '4' }, bodyCss)}>{children}</p>",
+  '}',
+]
+
+forwardedCssTester.run('no-dynamic-styling', {
+  valid: [
+    {
+      filename: 'app.tsx',
+      code: withCss(
+        ...cardAndPanel,
+        "export const Static = () => <Card css={{ bg: 'blue', color: 'white' }}>Card</Card>",
+        "export const PanelUse = () => <Panel bodyCss={{ bg: 'green' }}>Panel</Panel>",
+      ),
+    },
+  ],
+  invalid: [
+    {
+      filename: 'app.tsx',
+      code: withCss(...cardAndPanel, 'export const Dynamic = ({ width }) => <Card css={{ width }}>Dynamic</Card>'),
+      errors: [{ messageId: 'value', line: 8 }],
+    },
+  ],
+})
+
+const noStylePropsTester = await createPandaRuleTester(`export default {
+  outdir: 'styled-system',
+  jsxFramework: 'react',
+  jsxStyleProps: 'none',
+  importMap: { css: ['@panda/css'] },
+}`)
+
+noStylePropsTester.run('no-dynamic-styling', {
+  valid: [],
+  invalid: [
+    {
+      filename: 'app.tsx',
+      code: withCss(...cardAndPanel),
+      errors: [{ messageId: 'argument' }, { messageId: 'argument' }],
     },
   ],
 })

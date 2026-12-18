@@ -1,6 +1,8 @@
 use indoc::indoc;
 use insta::assert_snapshot;
-use pandacss_extractor::{ExtractorConfig, JsxExtractionConfig, JsxKind, extract_verbose};
+use pandacss_extractor::{
+    ExtractorConfig, JsxExtractionConfig, JsxKind, JsxStyleProps, extract_verbose,
+};
 
 use crate::common::{matcher, panda_config, panda_jsx_config, panda_matchers};
 
@@ -411,4 +413,195 @@ fn a_tag_rule_with_props_keeps_dynamic_values_from_earlier_tags() {
     value color `tone`
     value gap `space`
     ");
+}
+
+#[test]
+fn skips_a_css_prop_the_component_forwards_to_css() {
+    let source = indoc! {r"
+        import { css } from '@panda/css';
+        export function Card({ css: cssProp, ...props }) {
+          return <div className={css({ bg: 'red' }, cssProp)} {...props} />;
+        }
+        export function Panel({ rootCss, bodyCss = {} }) {
+          return <p className={css({ p: '4' }, rootCss, bodyCss)} />;
+        }
+        export function Item(props) {
+          return <p className={css({ p: '4' }, props.css, props.labelCss)} />;
+        }
+        export function Row(props) {
+          const { css: rowCss } = props;
+          return <p className={css(rowCss)} />;
+        }
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &panda_jsx_config()), @"");
+}
+
+#[test]
+fn reports_a_forwarded_css_prop_when_call_sites_are_not_extracted() {
+    let source = indoc! {r"
+        import { css } from '@panda/css';
+        export function Card({ css: cssProp }) {
+          return <div className={css({ bg: 'red' }, cssProp)} />;
+        }
+    "};
+    let none = panda_jsx_config().with_jsx(JsxExtractionConfig {
+        style_props: JsxStyleProps::None,
+        ..Default::default()
+    });
+    assert_snapshot!(dynamic_values(source, "app.tsx", &none), @"argument  `cssProp`");
+    assert_snapshot!(dynamic_values(source, "app.tsx", &panda_config()), @"argument  `cssProp`");
+}
+
+#[test]
+fn reports_parameters_that_are_not_css_props() {
+    let source = indoc! {r"
+        import { css } from '@panda/css';
+        export function Card({ styles, nested: { css: inner } }, extra) {
+          return <div className={css(styles, inner, extra, extra.css)} />;
+        }
+        export function Panel({ css: cssProp }) {
+          cssProp = getStyles();
+          return <div className={css(cssProp)} />;
+        }
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &panda_jsx_config()), @"
+    argument  `styles`
+    argument  `inner`
+    argument  `extra`
+    argument  `extra.css`
+    argument  `cssProp`
+    ");
+}
+
+#[test]
+fn reports_css_props_on_components_panda_does_not_own() {
+    let source = indoc! {r"
+        import { Icon } from 'lucide-react';
+        const a = <Card css={{ width, bg: 'red' }} bodyCss={{ color: tone }} title={title} />;
+        const b = <Icon color={tone} css={[{ p: '2' }, extra]} />;
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &jsx_config()), @"
+    value css.width `width`
+    value bodyCss.color `tone`
+    value css.1 `extra`
+    ");
+}
+
+#[test]
+fn reports_css_props_on_recipe_tags_but_not_variants() {
+    let source = indoc! {r"
+        const a = <Button size={size} css={{ color: tone }} />;
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &jsx_config()), @"value css.color `tone`");
+}
+
+#[test]
+fn skips_css_props_when_jsx_style_props_are_not_extracted() {
+    let source = indoc! {r"
+        const a = <Card css={{ width }} />;
+    "};
+    let none = panda_jsx_config().with_jsx(JsxExtractionConfig {
+        style_props: JsxStyleProps::None,
+        ..Default::default()
+    });
+    assert_snapshot!(dynamic_values(source, "app.tsx", &none), @"");
+}
+
+#[test]
+fn skips_a_css_prop_the_component_forwards_to_jsx() {
+    let source = indoc! {r"
+        import { styled } from '@panda/jsx';
+        export function Card({ css: cssProp, bodyCss }) {
+          return (
+            <styled.div css={cssProp}>
+              <styled.p css={[{ p: '2' }, bodyCss]} />
+              <Inner css={cssProp} labelCss={bodyCss} />
+            </styled.div>
+          );
+        }
+        export function Item(props) {
+          return <Inner css={props.css} rootCss={[props.rootCss, local]} />;
+        }
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &jsx_config()), @"value rootCss.1 `local`");
+}
+
+#[test]
+fn skips_a_css_prop_the_component_forwards_to_compiled_jsx() {
+    let source = indoc! {r"
+        import { jsx } from 'react/jsx-runtime';
+        export function Card({ css: cssProp }) {
+          return jsx(Inner, { css: cssProp, bodyCss: { color: tone } });
+        }
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &jsx_config()), @"value bodyCss.color `tone`");
+}
+
+#[test]
+fn reports_css_props_on_template_components_panda_does_not_own() {
+    let vue = indoc! {r#"
+        <script setup lang="ts">
+        import { Icon } from 'icons';
+        </script>
+        <template>
+          <Icon :color="tone" :css="{ color: tone2 }" />
+        </template>
+    "#};
+    assert_snapshot!(dynamic_values(vue, "Card.vue", &jsx_config()), @"value css.color `tone2`");
+    let svelte = indoc! {r#"
+        <script lang="ts">
+        import { Icon } from 'icons';
+        </script>
+
+        <Icon color={tone} css={{ color: tone2 }} />
+    "#};
+    assert_snapshot!(dynamic_values(svelte, "Card.svelte", &jsx_config()), @"value css.color `tone2`");
+}
+
+#[test]
+fn reports_a_css_prop_forwarded_by_a_function_that_is_not_a_component() {
+    let source = indoc! {r"
+        import { css } from '@panda/css';
+        import React, { forwardRef, memo } from 'react';
+        export const getStyles = ({ css: helperCss }) => css(helperCss);
+        export function useCardStyles(props) {
+          return css(props.css);
+        }
+        export const Card = memo(({ css: cssProp }) => <div className={css(cssProp)} />);
+        export const Panel = forwardRef(function (props, ref) {
+          return <div ref={ref} className={css(props.css)} />;
+        });
+        export const Row = React.memo(function Row({ rowCss }) {
+          return <p className={css(rowCss)} />;
+        });
+        export const Tile = component$((props) => <div class={css(props.css)} />);
+        export default function ({ css: pageCss }) {
+          return <main className={css(pageCss)} />;
+        }
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &panda_jsx_config()), @"
+    argument  `helperCss`
+    argument  `props.css`
+    ");
+}
+
+#[test]
+fn skips_a_forwarded_css_prop_through_casts_raw_calls_and_defaults() {
+    let source = indoc! {r"
+        import { css } from '@panda/css';
+        import { styled } from '@panda/jsx';
+        export function Cast({ css: cssProp }) {
+          return <div className={css(cssProp as any)} />;
+        }
+        export function Raw({ css: cssProp }) {
+          return <div className={css(css.raw({ p: '2' }), css.raw(cssProp))} />;
+        }
+        export function Defaulted({ css: cssProp } = {}) {
+          return <div className={css(cssProp)} />;
+        }
+        export function JsxCast({ css: cssProp }) {
+          return <styled.div css={cssProp as any} />;
+        }
+    "};
+    assert_snapshot!(dynamic_values(source, "app.tsx", &jsx_config()), @"");
 }

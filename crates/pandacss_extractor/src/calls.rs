@@ -409,12 +409,23 @@ impl Extractor<'_, '_, '_> {
         call: &CallExpression<'_>,
         style_args: &[Option<StyleTree>],
     ) {
+        let mut forwarded = Vec::new();
+        if self.verbose.is_some()
+            && category == MatchCategory::Css
+            && let Some(resolver) =
+                dynamic_values::forwarding_resolver(self.ctx.config, self.ctx.resolver)
+        {
+            for argument in call.arguments.iter().filter_map(|arg| arg.as_expression()) {
+                dynamic_values::collect_forwarded_css_props(argument, resolver, &mut forwarded);
+            }
+        }
         if let Some(verbose) = self.verbose.as_deref_mut() {
             let reported_before = verbose.dynamic_style_values.len();
             dynamic_values::collect_call(
                 category,
                 &call.arguments,
                 style_args,
+                &forwarded,
                 &mut verbose.dynamic_style_values,
             );
             let reports_own_values = verbose.dynamic_style_values.len() > reported_before;
