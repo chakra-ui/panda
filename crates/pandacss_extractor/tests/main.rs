@@ -25,4 +25,5 @@ mod tagged_templates;
 mod token_calls;
 mod transform_facts;
 
+mod style_blocks;
 mod style_tree_queries;

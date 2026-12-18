@@ -121,6 +121,7 @@ fn property_type_data(
         literals,
         primitive,
         alias,
+        group: property.group.clone(),
     }
 }
 

@@ -8,10 +8,9 @@ use crate::{
     extract::VerboseFacts,
     matcher::member_display,
     scope::flatten_static_member_path,
-    source_refs::{
-        StyleSourceOwner, StyleSourceOwnerKind, StyleSourceRef, collect_object_source_refs,
-    },
+    source_refs::{StyleSourceOwner, StyleSourceOwnerKind, collect_object_source_refs},
     span_from_oxc,
+    style_blocks::collect_object_blocks,
     style_tree::{ProjectionRetention, expression_to_style_tree, project_style_args},
 };
 use oxc_allocator::Allocator;
@@ -511,12 +510,7 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
                         index: u32::try_from(self.out.len()).unwrap_or(u32::MAX),
                         span: span_from_oxc(call.span),
                     };
-                    collect_call_style_source_refs(
-                        call,
-                        self.ctx.resolver,
-                        owner,
-                        &mut verbose.style_source_refs,
-                    );
+                    collect_call_source_facts(call, self.ctx.resolver, owner, verbose);
                 }
                 self.out.push(ExtractedCall {
                     jsx_factory_kind,
@@ -595,17 +589,31 @@ fn call_facts(
     }
 }
 
-fn collect_call_style_source_refs(
+fn collect_call_source_facts(
     call: &CallExpression<'_>,
     resolver: Option<&crate::Resolver<'_, '_>>,
     owner: StyleSourceOwner,
-    out: &mut Vec<StyleSourceRef>,
+    verbose: &mut VerboseFacts,
 ) {
     for arg in &call.arguments {
         let Some(Expression::ObjectExpression(obj)) = arg.as_expression() else {
             continue;
         };
-        collect_object_source_refs(obj, resolver, owner, &mut Vec::new(), out);
+
+        collect_object_source_refs(
+            obj,
+            resolver,
+            owner,
+            &mut Vec::new(),
+            &mut verbose.style_source_refs,
+        );
+        collect_object_blocks(
+            obj,
+            resolver,
+            owner,
+            &mut Vec::new(),
+            &mut verbose.style_blocks,
+        );
     }
 }
 

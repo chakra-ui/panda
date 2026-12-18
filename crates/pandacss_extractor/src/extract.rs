@@ -12,7 +12,8 @@ use crate::scope::{
     PatternRawTransformCell, PatternRawTransformFn, RecipeRawResolveCell, RecipeRawResolveFn,
     Resolver,
 };
-use crate::source_refs::StyleSourceRef;
+use crate::source_refs::{StyleSourceOwner, StyleSourceRef};
+use crate::style_blocks::StyleBlock;
 use crate::{
     CrossFileSession, Diagnostic, ExportInfo, ExtractedCall, ExtractedJsx, ExtractorConfig,
     ImportRecord, Literal, MatchCategory, MatchedImport, Span, VisitorContext, collect_imports,
@@ -156,6 +157,7 @@ pub struct ExtractVerboseResult {
     pub diagnostics: Vec<Diagnostic>,
     pub token_refs: Vec<TokenRef>,
     pub style_source_refs: Vec<StyleSourceRef>,
+    pub style_blocks: Vec<StyleBlock>,
     pub dynamic_style_values: Vec<DynamicStyleValue>,
     #[serde(skip)]
     pub exports: ExportInfo,
@@ -164,6 +166,7 @@ pub struct ExtractVerboseResult {
 #[derive(Default)]
 pub(crate) struct VerboseFacts {
     pub(crate) style_source_refs: Vec<StyleSourceRef>,
+    pub(crate) style_blocks: Vec<StyleBlock>,
     pub(crate) dynamic_style_values: Vec<DynamicStyleValue>,
     pub(crate) raw_call_spans: Vec<crate::Span>,
 }
@@ -171,6 +174,7 @@ pub(crate) struct VerboseFacts {
 impl VerboseFacts {
     fn append(&mut self, mut other: Self) {
         self.style_source_refs.append(&mut other.style_source_refs);
+        self.style_blocks.append(&mut other.style_blocks);
         self.dynamic_style_values
             .append(&mut other.dynamic_style_values);
         self.raw_call_spans.append(&mut other.raw_call_spans);
@@ -436,6 +440,7 @@ pub fn extract_verbose(source: &str, path: &str, config: &ExtractorConfig) -> Ex
         diagnostics: outcome.diagnostics,
         token_refs: outcome.token_refs,
         style_source_refs: outcome.verbose.style_source_refs,
+        style_blocks: outcome.verbose.style_blocks,
         dynamic_style_values: outcome.verbose.dynamic_style_values,
         exports: outcome.exports,
     }
@@ -513,14 +518,21 @@ fn run_extract(
             &mut result,
         );
         result.calls.sort_by_key(|call| call.span.start);
-        for source_ref in &mut result.verbose.style_source_refs {
-            if source_ref.owner.kind == crate::source_refs::StyleSourceOwnerKind::Call
-                && let Ok(index) = result
-                    .calls
-                    .binary_search_by_key(&source_ref.owner.span.start, |call| call.span.start)
-            {
-                source_ref.owner.index = u32::try_from(index).unwrap_or(u32::MAX);
-            }
+        let owners = result
+            .verbose
+            .style_source_refs
+            .iter_mut()
+            .map(|source_ref| &mut source_ref.owner)
+            .chain(
+                result
+                    .verbose
+                    .style_blocks
+                    .iter_mut()
+                    .map(|block| &mut block.owner),
+            );
+
+        for owner in owners {
+            reindex_call_owner(owner, &result.calls);
         }
         result.token_refs = dedupe_token_refs(std::mem::take(&mut result.token_refs));
     }
@@ -1043,4 +1055,14 @@ fn dedupe_token_refs(token_refs: Vec<TokenRef>) -> Vec<TokenRef> {
         }
     }
     deduped
+}
+
+fn reindex_call_owner(owner: &mut StyleSourceOwner, calls: &[ExtractedCall]) {
+    if owner.kind != crate::source_refs::StyleSourceOwnerKind::Call {
+        return;
+    }
+
+    if let Ok(index) = calls.binary_search_by_key(&owner.span.start, |call| call.span.start) {
+        owner.index = u32::try_from(index).unwrap_or(u32::MAX);
+    }
 }

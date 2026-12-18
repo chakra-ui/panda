@@ -821,6 +821,8 @@ pub struct UtilityConfig {
     pub transform: Option<CallbackRef>,
     #[serde(default)]
     pub property: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }

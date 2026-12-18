@@ -52,6 +52,7 @@ pub struct UtilityProperty {
     pub values: FxHashMap<String, Literal>,
     pub values_category: Option<String>,
     pub transform_callback_id: Option<String>,
+    pub group: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -146,6 +147,7 @@ impl Utility {
                         _ => None,
                     },
                     transform_callback_id: callback_ref_id(config.transform.as_ref()),
+                    group: config.group.clone(),
                 },
             );
         }
@@ -674,6 +676,7 @@ impl Utility {
                 values,
                 values_category: None,
                 transform_callback_id: None,
+                group: None,
             },
         );
     }

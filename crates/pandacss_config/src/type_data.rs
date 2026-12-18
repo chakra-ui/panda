@@ -125,6 +125,8 @@ pub struct UtilityPropertyTypeData {
     pub literals: Vec<String>,
     pub primitive: Option<PrimitiveType>,
     pub alias: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -34,6 +34,7 @@ fn register_group(utility: &mut Utility, prop_name: &str, source: &Value) {
             values,
             values_category: None,
             transform_callback_id: None,
+            group: None,
         },
     );
 }

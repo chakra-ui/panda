@@ -45,6 +45,7 @@ describe('createPandaPlugin', () => {
       'no-shorthand-longhand-mix',
       'consistent-property-style',
       'prefer-text-style',
+      'sort-properties',
     ])
   })
 

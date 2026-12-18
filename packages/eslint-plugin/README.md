@@ -158,6 +158,11 @@ The rest are off by default. Turn them on per project:
 - `prefer-text-style` — a style object setting two or more typography properties that should be one `textStyle` token.
 - `no-primitive-token` — a primitive/core token where a semantic token exists for that category. Takes `categories` and
   `allow`.
+- `sort-properties` — sort style properties by group: layout first, then box model, typography, visuals, and conditions
+  last. Autofixable, and never changes the generated CSS. Pattern props and recipe variants stay first; spreads and
+  props that aren't styles stay where they are. Takes `groupOrder` to reorder the utility groups (`Display`, `Position`,
+  `Margin`, `Color`, …); custom utilities join a group with `group: 'Color'` in config. Keys never move across a blank
+  line; set `allowLineSeparatedGroups: false` to sort the whole block.
 
 Enable an opt-in rule like any other:
 

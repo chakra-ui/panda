@@ -1796,6 +1796,31 @@ fn a_deprecated_alias_keeps_the_path_written_when_it_shares_a_variable() {
 }
 
 #[test]
+fn a_pattern_style_prop_that_is_not_a_utility_is_a_pattern_prop_on_jsx_too() {
+    let system = system_with(json!({
+        "jsxFramework": "react",
+        "utilities": { "alignItems": { "className": "ai" } },
+        "patterns": {"stack": {"properties": {
+            "align": {"type": "property", "value": "alignItems"}
+        }}}
+    }));
+    let result = inspect_file_source(
+        &system,
+        "a.tsx",
+        indoc! {r"
+            import {stack} from '@panda/patterns'
+            import {Stack} from '@panda/jsx'
+            stack({align: 'center'})
+            const J = () => <Stack align='center' />
+        "},
+    );
+    assert_snapshot!(style_summary(&result), @"
+    PatternProp PatternCall Safe align -> None path=align
+    PatternProp JsxProp Safe align -> None path=align
+    ");
+}
+
+#[test]
 fn declared_pattern_props_are_never_renamed_to_a_longhand() {
     let system = system_with(json!({
         "jsxFramework": "react",

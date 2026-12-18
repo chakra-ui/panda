@@ -20,6 +20,7 @@ import {
   createNoUnsafeTokenFnUsageRule,
   createPreferTextStyleRule,
   createPreferTokenRule,
+  createSortPropertiesRule,
   consistentPropertyStyleRuleName,
   extractionDiagnosticsRuleName,
   fileNotIncludedRuleName,
@@ -37,6 +38,7 @@ import {
   noUnsafeTokenFnUsageRuleName,
   preferTextStyleRuleName,
   preferTokenRuleName,
+  sortPropertiesRuleName,
 } from './rules'
 import type { RuleModuleLike } from './rules/shared'
 
@@ -171,6 +173,7 @@ export function bindRules(linter: Linter, project: Project): Record<string, Rule
       shorthands: spec.utilities.shorthands,
     }),
     [preferTextStyleRuleName]: createPreferTextStyleRule({ inspect }),
+    [sortPropertiesRuleName]: createSortPropertiesRule({ inspect, spec }),
   }
 
   // Editor "see docs" links point at the package README rules section.

@@ -176,7 +176,20 @@ export interface FileInspectionResult {
   tokenRefs: TokenRefSite[]
   componentEntries: ComponentEntryRef[]
   styleEntries: StyleEntryRef[]
+  styleBlocks: StyleBlock[]
   dynamicValues: DynamicValueSite[]
+}
+
+/**
+ * A style object or JSX tag, with its members in source order.
+ */
+export interface StyleBlock {
+  owner: { kind: 'call' | 'jsx'; index: number }
+  path: string[]
+  /** Inside the braces, or between the tag name and the closing `>`. */
+  inner: Span
+  /** `name` is unset for a spread, computed key or method: nothing may move past it. */
+  members: Array<{ name?: string; span: Span }>
 }
 
 /**

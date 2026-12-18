@@ -933,4 +933,11 @@ fn client_script_source_refs_point_to_calls_after_source_order_sorting() {
             "color"
         );
     }
+    assert_eq!(result.style_blocks.len(), 3);
+    for block in &result.style_blocks {
+        assert_eq!(
+            result.calls[block.owner.index as usize].span,
+            block.owner.span
+        );
+    }
 }

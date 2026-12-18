@@ -11,6 +11,7 @@ use crate::{
     matcher::{is_css_prop_name, member_display},
     source_refs::{StyleSourceOwner, StyleSourceOwnerKind, collect_jsx_attribute_source_refs},
     span_from_oxc,
+    style_blocks::collect_jsx_blocks,
     style_tree::{
         ProjectionRetention, jsx_attributes_to_style_tree, project_style, retain_style_tree_props,
     },
@@ -20,7 +21,7 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     CallExpression, Expression, IdentifierReference, JSXAttributeItem, JSXAttributeName,
     JSXAttributeValue, JSXElement, JSXElementName, JSXMemberExpression, JSXMemberExpressionObject,
-    Program, StaticMemberExpression,
+    JSXOpeningElement, Program, StaticMemberExpression,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
@@ -645,6 +646,28 @@ impl Extractor<'_, '_, '_> {
 }
 
 impl Extractor<'_, '_, '_> {
+    fn collect_jsx_source_facts(&mut self, element: &JSXOpeningElement<'_>, tag_name: &str) {
+        let Some(verbose) = self.verbose.as_deref_mut() else {
+            return;
+        };
+
+        let owner = StyleSourceOwner {
+            kind: StyleSourceOwnerKind::Jsx,
+            index: u32::try_from(self.out.len()).unwrap_or(u32::MAX),
+            span: span_from_oxc(element.span),
+        };
+
+        collect_jsx_attribute_source_refs(
+            &element.attributes,
+            self.ctx.resolver,
+            &self.ctx.config.jsx,
+            tag_name,
+            owner,
+            &mut verbose.style_source_refs,
+        );
+        collect_jsx_blocks(element, self.ctx.resolver, owner, &mut verbose.style_blocks);
+    }
+
     /// Spans of `css={cssProp}` / `css={[base, cssProp]}` values forwarding the component's own prop.
     fn forwarded_css_attributes(&self, attributes: &[JSXAttributeItem<'_>]) -> Vec<Span> {
         let mut forwarded = Vec::new();
@@ -752,21 +775,7 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
                 return;
             }
 
-            if let Some(verbose) = self.verbose.as_deref_mut() {
-                let owner = StyleSourceOwner {
-                    kind: StyleSourceOwnerKind::Jsx,
-                    index: u32::try_from(self.out.len()).unwrap_or(u32::MAX),
-                    span: span_from_oxc(element.span),
-                };
-                collect_jsx_attribute_source_refs(
-                    &element.attributes,
-                    self.ctx.resolver,
-                    &self.ctx.config.jsx,
-                    &tag_name,
-                    owner,
-                    &mut verbose.style_source_refs,
-                );
-            }
+            self.collect_jsx_source_facts(element, &tag_name);
 
             self.out.push(ExtractedJsx {
                 category,

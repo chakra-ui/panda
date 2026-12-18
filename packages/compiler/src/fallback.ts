@@ -197,6 +197,7 @@ class FallbackCompiler implements Compiler {
       tokenRefs: [],
       componentEntries: [],
       styleEntries: [],
+      styleBlocks: [],
       dynamicValues: [],
     }
   }

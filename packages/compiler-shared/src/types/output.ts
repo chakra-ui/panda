@@ -207,6 +207,7 @@ export interface SpecUtilityProperty {
   tokenCategory?: string
   literals: string[]
   alias: string
+  group?: string
 }
 
 export interface SpecTokenCategory {

@@ -140,6 +140,7 @@ pub fn inspect_file_source(
         token_refs,
         component_entries,
         style_entries,
+        style_blocks: std::mem::take(&mut result.style_blocks),
         dynamic_values: result
             .dynamic_style_values
             .into_iter()
@@ -441,7 +442,7 @@ impl StyleEntryCollector<'_, '_> {
                     .map(|utility| utility.resolve_shorthand(key))
                     .filter(|canonical| *canonical != key);
                 let is_known = self.cx.utility.is_some_and(|utility| utility.is_known(key));
-                let kind = entry_kind(declared == Some(false), is_known, syntax);
+                let kind = entry_kind(declared, is_known, syntax);
                 let token_lookup = (kind == StyleEntryKind::Utility).then(|| ValueTokenLookup {
                     prop: key,
                     category: self
@@ -725,13 +726,18 @@ fn style_value_token_refs(
     out
 }
 
-fn entry_kind(is_pattern_prop: bool, is_known: bool, syntax: StyleEntrySyntax) -> StyleEntryKind {
-    if is_pattern_prop {
+/// `declared` is `Some(is_style)` for a prop the pattern declares.
+fn entry_kind(declared: Option<bool>, is_known: bool, syntax: StyleEntrySyntax) -> StyleEntryKind {
+    if declared == Some(false) {
         return StyleEntryKind::PatternProp;
     }
     if is_known {
         return StyleEntryKind::Utility;
     }
+    if declared.is_some() {
+        return StyleEntryKind::PatternProp;
+    }
+
     match syntax {
         StyleEntrySyntax::PatternCall => StyleEntryKind::PatternProp,
         StyleEntrySyntax::RecipeCall => StyleEntryKind::RecipeVariant,

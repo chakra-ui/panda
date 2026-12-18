@@ -27,6 +27,7 @@ mod pure_fn;
 mod scope;
 mod source;
 mod source_refs;
+mod style_blocks;
 mod style_tree;
 mod styled_bindings;
 mod template_styles;
@@ -91,6 +92,7 @@ pub(crate) use matcher::VisitorContext;
 pub(crate) use scope::Resolver;
 pub use source::LineIndex;
 pub use source_refs::{StyleSourceOwner, StyleSourceOwnerKind, StyleSourceRef};
+pub use style_blocks::{StyleBlock, StyleBlockMember};
 
 pub(crate) fn span_from_oxc(span: oxc_span::Span) -> Span {
     Span {

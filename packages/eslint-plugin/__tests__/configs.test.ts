@@ -63,6 +63,7 @@ describe('configs.recommended', () => {
       'no-shorthand-longhand-mix',
       'consistent-property-style',
       'prefer-text-style',
+      'sort-properties',
     ])
   })
 

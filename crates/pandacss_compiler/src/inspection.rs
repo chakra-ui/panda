@@ -1,10 +1,10 @@
 //! Serializable source-inspection data used by editor and lint tooling.
 
 use pandacss_extractor::StyleSourceOwnerKind;
-use pandacss_extractor::StyleSourceRef;
 use pandacss_extractor::{
     DynamicStyleValueKind, ExtractedCall, ExtractedJsx, JsxKind, LineIndex, MatchCategory, TokenRef,
 };
+use pandacss_extractor::{StyleBlock, StyleSourceRef};
 use pandacss_literal::Literal;
 use pandacss_tokens::{ResolvedTokenPath, TokenDictionary};
 use serde::Serialize;
@@ -23,6 +23,7 @@ pub struct FileInspectionResult {
     pub token_refs: Vec<TokenRefSite>,
     pub component_entries: Vec<ComponentEntryRef>,
     pub style_entries: Vec<StyleEntryRef>,
+    pub style_blocks: Vec<StyleBlock>,
     pub dynamic_values: Vec<DynamicValueSite>,
 }
 
