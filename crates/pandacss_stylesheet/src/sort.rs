@@ -11,6 +11,7 @@ use std::cmp::Ordering;
 use pandacss_config::{ConditionQuery, UserConfig};
 use pandacss_encoder::{Atom, RecipeStyleEntry, atom_value_sort_key};
 
+use crate::selector_branches::{Branch, branches, find_tie};
 use crate::selector_rank::{Specificity, selector_rank};
 
 pub struct SortContext<'a> {
@@ -351,6 +352,10 @@ impl SelectorKey {
             raw: raw.to_owned(),
         }
     }
+
+    fn same_rank(&self, other: &Self) -> bool {
+        self.pseudo_element == other.pseudo_element && self.pseudo_rank == other.pseudo_rank
+    }
 }
 
 impl Ord for SelectorKey {
@@ -446,37 +451,112 @@ fn compare_condition_names(config: &UserConfig, a: &str, b: &str) -> Ordering {
         .then_with(|| a.cmp(b))
 }
 
-/// The order selector text decides between two condition stacks on the same
-/// property. `None` when the cascade or Panda's ranking already decides it:
-/// different at-rules, stack depth, pseudo-element placement, pseudo-class
-/// rank, or specificity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectorTextOrder {
+    pub order: Ordering,
+    pub first: Vec<String>,
+    pub second_nested: Option<Vec<String>>,
+}
+
+/// `None` when the cascade or Panda's ranking already decides the order.
 #[must_use]
 pub fn order_decided_by_selector_text(
     config: &UserConfig,
     a: &[&str],
     b: &[&str],
-) -> Option<Ordering> {
-    let (a_at_rules, a_selectors) = stack_parts(config, a);
-    let (b_at_rules, b_selectors) = stack_parts(config, b);
-    if a_selectors.is_empty()
-        || a_selectors.len() != b_selectors.len()
-        || a_at_rules.cmp(&b_at_rules) != Ordering::Equal
-    {
+) -> Option<SelectorTextOrder> {
+    let (a_at_rules, a_selectors) = tagged_stack_parts(config, a);
+    let (b_at_rules, b_selectors) = tagged_stack_parts(config, b);
+
+    let comparable = !a_selectors.is_empty()
+        && a_selectors.len() == b_selectors.len()
+        && a_at_rules.cmp(&b_at_rules).is_eq()
+        && a_selectors
+            .iter()
+            .zip(&b_selectors)
+            .all(|((a, _), (b, _))| a.same_rank(b));
+
+    if !comparable {
         return None;
     }
-    let same_rank = a_selectors
-        .iter()
-        .zip(&b_selectors)
-        .all(|(a, b)| a.pseudo_element == b.pseudo_element && a.pseudo_rank == b.pseudo_rank);
-    let specificity = |selectors: &[SelectorKey]| {
+
+    let order = keys(&a_selectors).cmp(keys(&b_selectors));
+
+    if order.is_eq() {
+        return None;
+    }
+
+    let (first, second_nested) = tie_labels(a, &a_selectors, b, &b_selectors)?;
+
+    Some(SelectorTextOrder {
+        order,
+        first,
+        second_nested,
+    })
+}
+
+type TaggedSelector = (SelectorKey, usize);
+
+fn tie_labels(
+    a: &[&str],
+    a_selectors: &[TaggedSelector],
+    b: &[&str],
+    b_selectors: &[TaggedSelector],
+) -> Option<(Vec<String>, Option<Vec<String>>)> {
+    if let (Some(a_branches), Some(b_branches)) =
+        (tagged_branches(a_selectors), tagged_branches(b_selectors))
+    {
+        let (a_branch, b_branch) = find_tie(&a_branches, &b_branches)?;
+        return Some((a_branch.labels(a), b_branch.nested_labels(b)));
+    }
+
+    if total_specificity(a_selectors) != total_specificity(b_selectors) {
+        return None;
+    }
+
+    let nestable = b_selectors.iter().all(|(key, _)| !key.pseudo_element);
+    Some((to_owned(a), nestable.then(|| to_owned(b))))
+}
+
+fn tagged_stack_parts(
+    config: &UserConfig,
+    conditions: &[&str],
+) -> (Vec<AtRuleKey>, Vec<TaggedSelector>) {
+    let mut at_rules = Vec::new();
+    let mut selectors = Vec::new();
+    let mut condition_selectors = Vec::new();
+
+    for (index, condition) in conditions.iter().enumerate() {
+        collect_condition_parts(config, condition, &mut at_rules, &mut condition_selectors);
+        selectors.extend(condition_selectors.drain(..).map(|key| (key, index)));
+    }
+
+    at_rules.sort();
+    selectors.sort_by(|(a, _), (b, _)| a.cmp(b));
+    (at_rules, selectors)
+}
+
+fn tagged_branches(selectors: &[TaggedSelector]) -> Option<Vec<Branch>> {
+    branches(
         selectors
             .iter()
-            .fold(Specificity::default(), |total, key| total + key.specificity)
-    };
-    if !same_rank || specificity(&a_selectors) != specificity(&b_selectors) {
-        return None;
-    }
-    Some(a_selectors.cmp(&b_selectors)).filter(|order| order.is_ne())
+            .map(|(key, condition)| (key.raw.as_str(), *condition)),
+    )
+}
+
+fn keys(selectors: &[TaggedSelector]) -> impl Iterator<Item = &SelectorKey> {
+    selectors.iter().map(|(key, _)| key)
+}
+
+fn total_specificity(selectors: &[TaggedSelector]) -> Specificity {
+    keys(selectors).fold(Specificity::default(), |total, key| total + key.specificity)
+}
+
+fn to_owned(conditions: &[&str]) -> Vec<String> {
+    conditions
+        .iter()
+        .map(|condition| (*condition).to_owned())
+        .collect()
 }
 
 fn stack_parts(config: &UserConfig, conditions: &[&str]) -> (Vec<AtRuleKey>, Vec<SelectorKey>) {

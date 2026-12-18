@@ -35,6 +35,8 @@ Some topics span several notes. Keep the detailed contract in one place and link
   contract, fast paths.
 - [Project lifecycle](./project-lifecycle.md) — `Project` add / replace / remove semantics for watch mode.
 - [Native stylesheet compiler](./stylesheet.md) — CSS emission, static CSS support, ordering, and minification boundary.
+- [Selector matching](./selector-matching.md) — which boxes a selector styles and when two conditions really compete;
+  spec rules for pseudo-elements, selector lists, and specificity.
 - [Scope and boundaries](./scope-and-boundaries.md) — what's deliberately _not_ in the Rust pipeline.
 - [Output & host layer (Driver)](./output-and-host-layer.md) — the JS orchestration layer above the pure compiler: the
   `Driver` contract + shared `BaseDriver` (hosts ship in `@pandacss/compiler` node / `@pandacss/compiler-wasm` browser),
