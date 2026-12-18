@@ -43,4 +43,8 @@ export const svg: UtilityConfig = {
     className: 'stk-op',
     group: 'Border',
   },
+  d: {
+    className: 'svg-d',
+    group: 'Other',
+  },
 }
