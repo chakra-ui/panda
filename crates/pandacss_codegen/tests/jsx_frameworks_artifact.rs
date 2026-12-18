@@ -252,6 +252,15 @@ fn solid_runtime_splits_style_props_live_and_renders_root_tags() {
     assert!(factory.contains("splitProps as splitPropsBy } from '../helpers';"));
     assert!(factory.contains("splitPropsBy(bProps, (prop) => isCssProperty(prop))"));
     assert!(!factory.contains("splitProps(bProps, cssPropKeys())"));
+    // children come from the local split only: a second source makes Solid's mergeProps read
+    // (and create) them twice when the first one resolves to undefined
+    assert!(
+        factory.contains(
+            "splitProps(mergedProps, ['as', 'unstyled', 'class', 'className', 'children'])"
+        )
+    );
+    assert!(factory.contains("return localProps.children"));
+    assert!(!factory.contains("return aProps.children"));
     assert!(slot.contains("import { Dynamic, createComponent, mergeProps } from 'solid-js/web';"));
     assert!(
         slot.contains("createComponent(Dynamic, mergeProps(rootProps, { component: Component }))")

@@ -571,4 +571,29 @@ describe('styled factory reactivity', () => {
     setOn(false)
     expect(renders).toBe(initial)
   })
+
+  test('a child that renders nothing is created once', () => {
+    const Div = styled('div')
+    const Nested = styled((props: any) => <Div {...props} />)
+    let renders = 0
+    const Kid = () => {
+      renders++
+      return undefined
+    }
+
+    render(() => (
+      <Div>
+        <Kid />
+      </Div>
+    ))
+    expect(renders).toBe(1)
+
+    renders = 0
+    render(() => (
+      <Nested>
+        <Kid />
+      </Nested>
+    ))
+    expect(renders).toBe(1)
+  })
 })

@@ -96,7 +96,7 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
 
   const __COMPONENT__ = (props: Props) => {
     const mergedProps: Props = mergeProps({ as: __base__ }, getDefaultProps(), props)
-    const [localProps, restProps] = splitProps(mergedProps, ['as', 'unstyled', 'class', 'className'])
+    const [localProps, restProps] = splitProps(mergedProps, ['as', 'unstyled', 'class', 'className', 'children'])
     const [htmlProps, aProps]: [Props, Props] = splitProps(restProps, normalizeHTMLProps.keys)
     const forwardedKeys = createMemo(() => Object.keys(aProps).filter((prop) => __shouldForwardProps__(prop)))
     const [forwardedProps, variantProps, bProps]: [Props, Props, Props] = splitProps(aProps, forwardedKeys(), variantKeys)
@@ -133,7 +133,7 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
           return localProps.as as ValidComponent
         },
         get children() {
-          return aProps.children
+          return localProps.children
         },
         get class() {
           return classes()
