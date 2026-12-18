@@ -17,6 +17,10 @@ fn order_warnings(source: &str) -> String {
         "conditions": {
             "hover": "&:is(:hover, [data-hover])",
             "active": "&:is(:active, [data-active])",
+            "before": "&::before",
+            "marker": "&::marker, &::-webkit-details-marker",
+            "placeholder": "&::placeholder, &[data-placeholder]",
+            "after": "&::after",
             "scrollbarTrack": "&::-webkit-scrollbar-track",
             "scrollbarThumb": "&::-webkit-scrollbar-thumb"
         },
@@ -300,7 +304,7 @@ fn warns_for_conditions_on_the_same_pseudo_element() {
     assert_snapshot!(order_warnings(source), @"
     `&:has(> input:checked)::before` doesn't override `&:has(> input[aria-invalid=true])::before` for `color`. Both have the same specificity, so Panda orders them by selector text and `&:has(> input[aria-invalid=true])::before` comes last.
       at: color: 'blue'
-      help: To make `&:has(> input:checked)::before` win where both match, drop its pseudo-element and nest it inside `&:has(> input[aria-invalid=true])::before`.
+      help: To make `&:has(> input:checked)::before` win where both match, nest `&:has(> input:checked)` inside `&:has(> input[aria-invalid=true])::before`.
     ");
 }
 
@@ -321,4 +325,208 @@ fn warns_when_pseudo_elements_may_overlap() {
         order_warnings(source).matches("doesn't override").count(),
         2
     );
+}
+
+#[test]
+fn stays_quiet_for_before_and_after() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          _before: { content: '\'\'', color: 'red' },
+          _after: { content: '\'\'', color: 'blue' },
+        })
+    "};
+    assert_snapshot!(order_warnings(source), @"");
+}
+
+#[test]
+fn stays_quiet_for_a_pseudo_element_and_a_state() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({ _before: { color: 'red' }, _hover: { color: 'blue' } })
+        css({ _hover: { color: 'red' }, _before: { color: 'blue' } })
+    "};
+    assert_snapshot!(order_warnings(source), @"");
+}
+
+#[test]
+fn stays_quiet_for_selector_lists_on_different_pseudo_elements() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({ _before: { color: 'red' }, _marker: { color: 'blue' } })
+    "};
+    assert_snapshot!(order_warnings(source), @"");
+}
+
+#[test]
+fn warns_when_a_selector_list_shares_a_pseudo_element() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::marker': { color: 'red' },
+          '&[data-a]::marker, &[data-a]::after': { color: 'blue' },
+        })
+    "};
+    assert_eq!(
+        order_warnings(source).matches("doesn't override").count(),
+        1
+    );
+}
+
+#[test]
+fn warns_for_a_vendor_alias_of_the_same_pseudo_element() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::-webkit-input-placeholder': { color: 'red' },
+          '&[data-a]::placeholder': { color: 'blue' },
+        })
+    "};
+    assert_eq!(
+        order_warnings(source).matches("doesn't override").count(),
+        1
+    );
+}
+
+#[test]
+fn ignores_pseudo_elements_inside_functional_pseudo_classes() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&:is(:hover, [data-z])::before': { color: 'red' },
+          '&:where(.a, .b):has(> input:checked)::after': { color: 'blue' },
+          '&:not([data-a], [data-b])::-webkit-scrollbar-thumb': { color: 'green' },
+        })
+    "};
+    assert_snapshot!(order_warnings(source), @"");
+}
+
+#[test]
+fn warns_for_the_same_pseudo_element_after_functional_pseudo_classes() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&:is(.z, [data-z])::before': { color: 'red' },
+          '&:is(.a, [data-a])::before': { color: 'blue' },
+        })
+    "};
+    assert_eq!(
+        order_warnings(source).matches("doesn't override").count(),
+        1
+    );
+}
+
+#[test]
+fn stays_quiet_for_a_chained_pseudo_element() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::marker': { color: 'red' },
+          '&[data-a]::before::marker': { color: 'blue' },
+        })
+    "};
+    assert_snapshot!(order_warnings(source), @"");
+}
+
+#[test]
+fn warns_for_the_legacy_and_modern_form_of_one_pseudo_element() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::before': { color: 'red' },
+          '&[data-a]:before': { color: 'blue' },
+        })
+    "};
+    assert_eq!(
+        order_warnings(source).matches("doesn't override").count(),
+        1
+    );
+}
+
+#[test]
+fn stays_quiet_when_list_items_that_style_one_box_differ_in_specificity() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::before, &#x::after': { color: 'red' },
+          '&[data-a][data-b]::before, &#y::marker': { color: 'blue' },
+        })
+    "};
+    assert_snapshot!(order_warnings(source), @"");
+}
+
+#[test]
+fn warns_when_list_items_that_style_one_box_tie() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::before, &#x::after': { color: 'red' },
+          '&[data-a]::before, &#y::marker': { color: 'blue' },
+        })
+    "};
+    assert_eq!(
+        order_warnings(source).matches("doesn't override").count(),
+        1
+    );
+}
+
+#[test]
+fn warns_when_a_list_ties_on_one_box_despite_a_stronger_item_elsewhere() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::before, &#x::after': { color: 'red' },
+          '&[data-a]::before': { color: 'blue' },
+        })
+    "};
+    assert_snapshot!(order_warnings(source), @"
+    `&[data-a]::before` doesn't override `&[data-z]::before, &#x::after` for `color`. Both have the same specificity, so Panda orders them by selector text and `&[data-z]::before, &#x::after` comes last.
+      at: color: 'blue'
+      help: To make `&[data-a]::before` win where both match, nest `&[data-a]` inside `&[data-z]::before`.
+    ");
+}
+
+#[test]
+fn help_nests_inside_a_named_list_condition_item_only() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({ _marker: { color: 'red' }, '&::marker': { color: 'blue' } })
+    "};
+    assert_snapshot!(order_warnings(source), @"
+    `&::marker` doesn't override `_marker` for `color`. Both have the same specificity, so Panda orders them by selector text and `_marker` comes last.
+      at: color: 'blue'
+      help: To make `&::marker` win where both match, give it a higher specificity than the `&::marker` in `_marker`.
+    ");
+}
+
+#[test]
+fn help_falls_back_when_a_state_follows_the_pseudo_element() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::-webkit-scrollbar-thumb:horizontal': { color: 'red' },
+          '&[data-a]::-webkit-scrollbar-thumb:vertical': { color: 'blue' },
+        })
+    "};
+    assert_snapshot!(order_warnings(source), @"
+    `&[data-a]::-webkit-scrollbar-thumb:vertical` doesn't override `&[data-z]::-webkit-scrollbar-thumb:horizontal` for `color`. Both have the same specificity, so Panda orders them by selector text and `&[data-z]::-webkit-scrollbar-thumb:horizontal` comes last.
+      at: color: 'blue'
+      help: To make `&[data-a]::-webkit-scrollbar-thumb:vertical` win where both match, give it a higher specificity than `&[data-z]::-webkit-scrollbar-thumb:horizontal`.
+    ");
+}
+
+#[test]
+fn help_falls_back_for_a_functional_pseudo_element() {
+    let source = indoc! {r"
+        import { css } from '@panda/css'
+        css({
+          '&[data-z]::part(a)': { color: 'red' },
+          '&[data-a]::part(b)': { color: 'blue' },
+        })
+    "};
+    assert_snapshot!(order_warnings(source), @"
+    `&[data-a]::part(b)` doesn't override `&[data-z]::part(a)` for `color`. Both have the same specificity, so Panda orders them by selector text and `&[data-z]::part(a)` comes last.
+      at: color: 'blue'
+      help: To make `&[data-a]::part(b)` win where both match, give it a higher specificity than `&[data-z]::part(a)`.
+    ");
 }

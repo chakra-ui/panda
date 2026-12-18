@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 
 use pandacss_config::UserConfig;
 use pandacss_shared::{Diagnostic, diagnostic_codes, is_important};
-use pandacss_stylesheet::{ends_in_pseudo_element, order_decided_by_selector_text};
+use pandacss_stylesheet::{SelectorTextOrder, order_decided_by_selector_text};
 use serde_json::Value;
 
 use crate::inspection::{StyleEntryKind, StyleEntryRef};
@@ -75,20 +75,36 @@ pub(crate) fn condition_order_diagnostics(
     conditioned.sort_by_key(|item| item.position);
 
     let mut diagnostics = Vec::new();
+
     for (index, later) in conditioned.iter().enumerate() {
-        let overridden_by = conditioned[..index].iter().find(|earlier| {
-            earlier.entry.owner == later.entry.owner
-                && earlier.scope == later.scope
-                && earlier.property == later.property
-                && earlier.important == later.important
-                && order_decided_by_selector_text(config, &earlier.conditions, &later.conditions)
-                    == Some(Ordering::Greater)
+        let overridden = conditioned[..index].iter().find_map(|earlier| {
+            overridden_by(config, earlier, later).map(|order| (earlier, order))
         });
-        if let Some(earlier) = overridden_by {
-            diagnostics.push(diagnostic(config, earlier, later));
+
+        if let Some((earlier, order)) = overridden {
+            diagnostics.push(diagnostic(earlier, later, &order));
         }
     }
+
     diagnostics
+}
+
+fn overridden_by(
+    config: &UserConfig,
+    earlier: &ConditionedEntry<'_>,
+    later: &ConditionedEntry<'_>,
+) -> Option<SelectorTextOrder> {
+    let comparable = earlier.entry.owner == later.entry.owner
+        && earlier.scope == later.scope
+        && earlier.property == later.property
+        && earlier.important == later.important;
+
+    if !comparable {
+        return None;
+    }
+
+    order_decided_by_selector_text(config, &earlier.conditions, &later.conditions)
+        .filter(|order| order.order == Ordering::Greater)
 }
 
 /// The condition stack of each value leaf: `{ base: 'a', _hover: 'b' }` has two.
@@ -117,9 +133,9 @@ fn collect_leaves<'a>(
 }
 
 fn diagnostic(
-    config: &UserConfig,
     earlier: &ConditionedEntry<'_>,
     later: &ConditionedEntry<'_>,
+    order: &SelectorTextOrder,
 ) -> Diagnostic {
     let earlier_condition = earlier.conditions.join(" ");
     let later_condition = later.conditions.join(" ");
@@ -130,16 +146,33 @@ fn diagnostic(
             later.property
         ),
     )
-    .with_help(if ends_in_pseudo_element(config, &later.conditions) {
-        format!(
-            "To make `{later_condition}` win where both match, drop its pseudo-element and nest it inside `{earlier_condition}`."
-        )
-    } else {
-        format!(
-            "To make `{later_condition}` win where both match, nest it inside `{earlier_condition}`."
-        )
-    });
+    .with_help(help(earlier, later, order));
     diagnostic.span = Some(later.entry.span);
     diagnostic.location = Some(later.entry.range);
     diagnostic
+}
+
+fn help(
+    earlier: &ConditionedEntry<'_>,
+    later: &ConditionedEntry<'_>,
+    order: &SelectorTextOrder,
+) -> String {
+    let goal = format!(
+        "To make `{}` win where both match",
+        later.conditions.join(" ")
+    );
+    let target = order.first.join(" ");
+    let narrowed = order.first != earlier.conditions;
+
+    match &order.second_nested {
+        Some(nested) if !narrowed && *nested == later.conditions => {
+            format!("{goal}, nest it inside `{target}`.")
+        }
+        Some(nested) => format!("{goal}, nest `{}` inside `{target}`.", nested.join(" ")),
+        None if narrowed => format!(
+            "{goal}, give it a higher specificity than the `{target}` in `{}`.",
+            earlier.conditions.join(" ")
+        ),
+        None => format!("{goal}, give it a higher specificity than `{target}`."),
+    }
 }
