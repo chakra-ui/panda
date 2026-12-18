@@ -248,6 +248,40 @@ The cost: each app ships its own copy of the design system's CSS and runtime.
 If the host and remotes always deploy together, skip all this. Build one stylesheet in the host that includes every
 remote's source.
 
+### Why one styled-system per app
+
+Codegen bakes `prefix` and `hash` into the runtime, including every token variable:
+
+```js filename="styled-system/tokens/index.js"
+const tokenVars = { 'colors.brand': 'var(--checkout-colors-brand)' }
+```
+
+The runtime and the CSS match only when both come from the same codegen run. So don't:
+
+- generate once and swap `prefix` or `hash` at bundle time
+- bundle a second styled-system to style another package's components
+
+Alias instead, so every import resolves to the app's own outdir.
+
+### Many apps
+
+Generate the alias instead of writing it per app:
+
+```ts filename="shared/panda-alias.ts"
+import path from 'node:path'
+
+export const pandaAlias = (appDir: string, specifiers: string[]) =>
+  Object.fromEntries(specifiers.map(s => [s, path.resolve(appDir, 'styled-system')]))
+```
+
+Put the design system's `importMap` in its preset, so apps only add the preset:
+
+```ts filename="packages/ds/preset.ts"
+export const acmePreset = definePreset({ importMap: '@acme/ds/styled-system' /* ... */ })
+```
+
+One dev server running many configs? Give each config its own worker thread. They otherwise share one JS thread.
+
 ### Shared packages
 
 - **Uses Panda, not the design system:** import from `@acme/ds/styled-system` and let each app's alias resolve it.

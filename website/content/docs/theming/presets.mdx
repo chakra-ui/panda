@@ -147,6 +147,18 @@ export default defineConfig({
 })
 ```
 
+### Top-level keys
+
+Keys outside a section, like `importMap` or `jsxFramework`, are copied from the preset. Setting one in your config
+replaces it:
+
+```ts filename="panda.config.ts"
+export default defineConfig({
+  presets: [acmePreset], // importMap: '@acme/ds/styled-system'
+  importMap: '@acme/app/styled-system' // replaces it: the preset's entry is gone
+})
+```
+
 ### Removing something from a preset
 
 `extend` only adds, so removing takes a plugin. `config:resolved` runs after every preset has merged:
