@@ -64,8 +64,9 @@ fn pattern_runtime_body(
 ) -> String {
     let body = match mode {
         JsxStylePropsConfig::All => format!(
-            r"const styleProps = {style_getter}(patternProps)
-  const mergedProps = mergeProps(styleProps, restProps as Record<string, unknown>)"
+            r"const mergedProps = mergeProps(restProps as Record<string, unknown>, {{
+    __mergeStyles__: (styleProps: Record<string, unknown>) => mergeProps({style_getter}(patternProps) as Record<string, unknown>, styleProps),
+  }})"
         ),
         JsxStylePropsConfig::Minimal => format!(
             r"const cssProps = createMemo(() => {{

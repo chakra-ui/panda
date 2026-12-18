@@ -67,7 +67,10 @@ type RecipeInput = JsxRecipeFn | Props
 function withDefaults(defaults: Props, props: Props): Props {
   const fallback: Props = {}
   for (const key of Object.keys(defaults)) {
-    Object.defineProperty(fallback, key, { enumerable: true, get: () => (props[key] === undefined ? defaults[key] : props[key]) })
+    Object.defineProperty(fallback, key, { enumerable: true, get: () => {
+      const value = props[key]
+      return value === undefined ? defaults[key] : value
+    } })
   }
   return merge(props, fallback)
 }

@@ -9,7 +9,7 @@ pub(super) fn module(
 ) -> Module {
     Module::new()
         .with_import(value_import(
-            &["createMemo", "mergeProps", "splitProps"],
+            &["$PROXY", "createMemo", "mergeProps", "splitProps"],
             "solid-js",
         ))
         .with_import(value_import(
@@ -72,6 +72,30 @@ type StyledComponentFn = Component<Props> & StyledMarkers & { displayName?: stri
 
 type RecipeInput = JsxRecipeFn | Props
 
+const htmlPropByAttr: Record<string, string> = Object.fromEntries(
+  normalizeHTMLProps.keys.map((key) => [Object.keys(normalizeHTMLProps({ [key]: true }))[0], key]),
+)
+
+// Reads `htmlWidth` as `width` on demand, so values and late keys stay live without a memo.
+function createHtmlAttrs(htmlProps: Props): Props {
+  const propOf = (attr: PropertyKey) => (typeof attr === 'string' ? htmlPropByAttr[attr] : undefined)
+  return new Proxy({} as Props, {
+    get: (_, attr) => {
+      const key = propOf(attr)
+      return key ? htmlProps[key] : undefined
+    },
+    has: (_, attr) => {
+      const key = propOf(attr)
+      return !!key && key in htmlProps
+    },
+    ownKeys: () => Object.keys(htmlProps).map((key) => Object.keys(normalizeHTMLProps({ [key]: true }))[0]!),
+    getOwnPropertyDescriptor: (_, attr) => {
+      const key = propOf(attr)
+      return key && key in htmlProps ? { enumerable: true, configurable: true, get: () => htmlProps[key] } : undefined
+    },
+  })
+}
+
 function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: StyledOptions = {}): StyledComponentFn {
   const cvaFn = configOrCva.__cva__ || configOrCva.__recipe__ ? configOrCva as JsxRecipeFn : cva(configOrCva as RecipeDefinition) as unknown as JsxRecipeFn
   const __cvaFn__ = composeCvaFn(element.__cva__, cvaFn)
@@ -96,7 +120,7 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
 
   const __COMPONENT__ = (props: Props) => {
     const mergedProps: Props = mergeProps({ as: __base__ }, getDefaultProps(), props)
-    const [localProps, restProps] = splitProps(mergedProps, ['as', 'unstyled', 'class', 'className'])
+    const [localProps, restProps] = splitProps(mergedProps, ['as', 'unstyled', 'class', 'className', 'children', '__mergeStyles__'])
     const [htmlProps, aProps]: [Props, Props] = splitProps(restProps, normalizeHTMLProps.keys)
     const forwardedKeys = createMemo(() => Object.keys(aProps).filter((prop) => __shouldForwardProps__(prop)))
     const [forwardedProps, variantProps, bProps]: [Props, Props, Props] = splitProps(aProps, forwardedKeys(), variantKeys)
@@ -104,7 +128,8 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
     const elementProps = () => splitStyles()[1]
 
     const classes = () => {
-      const [propStyles, cssStyles] = splitStyleProps(splitStyles()[0])
+      const mergeStyles = localProps.__mergeStyles__ as ((styleProps: Props) => Props) | undefined
+      const [propStyles, cssStyles] = splitStyleProps(mergeStyles ? mergeStyles(splitStyles()[0]) : splitStyles()[0])
       const hasStyles = propStyles || cssStyles !== void 0
       if (localProps.unstyled) return cx(hasStyles && serializeSplitStyles(propStyles, cssStyles), localProps.class as string, localProps.className as string)
       if (configOrCva.__recipe__) {
@@ -126,14 +151,16 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
 
     if (forwardedProps.className) delete forwardedProps.className
 
+    const htmlAttrs = $PROXY in htmlProps || Object.keys(htmlProps).length ? createHtmlAttrs(htmlProps) : undefined
+
     return createComponent(
       Dynamic,
-      mergeProps(elementProps, forwardedProps, normalizeHTMLProps(htmlProps), {
+      mergeProps(elementProps, forwardedProps, htmlAttrs, {
         get component() {
           return localProps.as as ValidComponent
         },
         get children() {
-          return aProps.children
+          return localProps.children
         },
         get class() {
           return classes()

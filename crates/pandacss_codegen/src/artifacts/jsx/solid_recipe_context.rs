@@ -56,9 +56,11 @@ pub(super) fn recipe_module(ctx: CodegenContext<'_>) -> Module {
 
 pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
     let factory = factory_name(ctx);
-    let css_imports = match style_props(ctx) {
-        JsxStylePropsConfig::All => vec!["cx", "sva"],
-        JsxStylePropsConfig::Minimal | JsxStylePropsConfig::None => vec!["cx", "css", "sva"],
+    let (css_imports, helper_imports) = match style_props(ctx) {
+        JsxStylePropsConfig::All => (vec!["cx", "sva"], vec!["getDisplayName"]),
+        JsxStylePropsConfig::Minimal | JsxStylePropsConfig::None => {
+            (vec!["cx", "css", "sva"], vec!["getDisplayName"])
+        }
     };
     let module = Module::new()
         .with_import(value_import(
@@ -74,7 +76,7 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
             &ctx.runtime_import(RuntimeImport::CssIndex, "../css/index"),
         ))
         .with_import(value_import(&[factory.as_str()], "./factory"))
-        .with_import(ImportDecl::value(["getDisplayName"], "./helper"))
+        .with_import(value_import(&helper_imports, "./helper"))
         .with_import(type_import(
             &[
                 "RecipeSelection",
@@ -125,22 +127,55 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
 }
 
 fn create_slot_recipe_context_runtime(factory: &str, mode: JsxStylePropsConfig) -> String {
+    let (local_keys, style_source, css_getter, class_expr) = match mode {
+        JsxStylePropsConfig::All => (
+            "['unstyled', 'class']",
+            "__mergeStyles__: isConfigRecipe || forwardStyles ? undefined : (styleProps: Props) => (local.unstyled ? styleProps : { ...slotStyles() as Props, ...styleProps }),\n      ",
+            "",
+            "local.class as string",
+        ),
+        JsxStylePropsConfig::Minimal => (
+            "['unstyled', 'class', 'css']",
+            "",
+            "get css() {\n        return local.unstyled || isConfigRecipe ? local.css : css.raw(slotStyles() as SystemStyleObject, local.css as SystemStyleObject)\n      },\n      ",
+            "local.class as string",
+        ),
+        JsxStylePropsConfig::None => (
+            "['unstyled', 'class']",
+            "",
+            "",
+            "cx(css(slotStyles() as SystemStyleObject), local.class as string)",
+        ),
+    };
+    let (helpers, forward_param, props_source) = match mode {
+        JsxStylePropsConfig::All => (
+            SLOT_STYLE_PROPS_HELPER,
+            "forwardStyles",
+            "isConfigRecipe || !forwardStyles ? undefined : () => slotStyleProps((local.unstyled ? {} : slotStyles()) as Props, restProps), ",
+        ),
+        JsxStylePropsConfig::Minimal | JsxStylePropsConfig::None => ("", "_forwardStyles", ""),
+    };
     CREATE_SLOT_RECIPE_CONTEXT_RUNTIME
         .replace("__FACTORY__", factory)
-        .replace("__RESOLVE_PROPS__", slot_resolve_props(mode))
+        .replace("__HELPERS__", helpers)
+        .replace("__FORWARD_PARAM__", forward_param)
+        .replace("__PROPS_SOURCE__", props_source)
+        .replace("__LOCAL_KEYS__", local_keys)
+        .replace("__STYLE_SOURCE__", style_source)
+        .replace("__CSS_GETTER__", css_getter)
+        .replace("__CLASS_EXPR__", class_expr)
 }
 
-pub(super) fn slot_resolve_props(mode: JsxStylePropsConfig) -> &'static str {
-    match mode {
-        JsxStylePropsConfig::All => "return { ...slotStyles as SystemStyleObject, ...restProps }",
-        JsxStylePropsConfig::Minimal => {
-            "return { ...restProps, css: css.raw(slotStyles as SystemStyleObject, restProps.css as SystemStyleObject) }"
-        }
-        JsxStylePropsConfig::None => {
-            "return { ...restProps, class: cx(css(slotStyles as SystemStyleObject), restProps.class as string) }"
-        }
+// Overlapping keys stay at the slot's position and read the passed value, like `{ ...slotStyles, ...props }`.
+const SLOT_STYLE_PROPS_HELPER: &str = r"
+  const slotStyleProps = (styles: Props, props: Props): Props => {
+    const result: Props = {}
+    for (const key in styles) {
+      Object.defineProperty(result, key, key in props ? { enumerable: true, get: () => props[key] } : { enumerable: true, value: styles[key] })
     }
-}
+    return result
+  }
+";
 
 const CREATE_RECIPE_CONTEXT_RUNTIME: &str = r"type Props = Record<string, unknown>
 
@@ -196,12 +231,14 @@ interface SlotRecipeRuntime {
   (props?: Props): SlotStyles
   raw(props?: Props): SlotStyles
   splitVariantProps(props: Props): [Props, Props]
+  variantKeys: readonly string[]
   classNameMap?: Record<string, string>
 }
 
 interface SlotOptions {
   defaultProps?: Props | (() => Props)
   forwardProps?: readonly string[]
+  shouldForwardProp?: unknown
 }
 
 function createSafeContext(contextName: string): [Context<Accessor<SlotStyles> | undefined>, (componentName: string, slot: string) => Accessor<SlotStyles>] {
@@ -240,12 +277,26 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   }
   const slotRecipeFn = isRuntimeRecipe ? recipe as SlotRecipeRuntime : sva(recipe.config ?? recipe as AnySlotRecipeDefinition) as unknown as SlotRecipeRuntime
 
-  const resolveProps = (props: Props, slotStyles: unknown): Props => {
-    const { unstyled, ...restProps } = props
-    if (unstyled) return restProps
-    if (isConfigRecipe) return { ...restProps, class: cx(slotStyles as string, restProps.class as string) }
-    __RESOLVE_PROPS__
+  const variantKeys = slotRecipeFn.variantKeys as string[]
+
+  // Slot styles stay props the factory can forward when the part forwards style keys.
+  const forwardsSlotStyles = (options?: SlotOptions): boolean =>
+    !!options?.shouldForwardProp || !!options?.forwardProps?.length
+__HELPERS__
+  const resolveSlotProps = (props: Props, resolvedSlots: Accessor<SlotStyles>, slot: string, __FORWARD_PARAM__: boolean): Props => {
+    const [local, restProps]: [Props, Props] = splitProps(props, __LOCAL_KEYS__)
+    const slotStyles = () => resolvedSlots()[slot]
+    return mergeProps(__PROPS_SOURCE__restProps, {
+      __STYLE_SOURCE____CSS_GETTER__get class() {
+        const own = local.unstyled ? local.class as string : isConfigRecipe ? cx(slotStyles() as string, local.class as string) : __CLASS_EXPR__
+        return cx(own, resolvedSlots()._classNameMap?.[slot])
+      },
+      'data-slot': slot,
+    })
   }
+
+  const withDefaultProps = (props: Props, options: SlotOptions | undefined, defaultProps: Accessor<Props | undefined>): Props =>
+    options?.defaultProps ? mergeProps(defaultProps, props) : props
 
   const createDefaultProps = (options?: SlotOptions): Accessor<Props | undefined> => {
     const defaults = options?.defaultProps
@@ -267,7 +318,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   const withRootProvider = (Component: ElementType, options?: SlotOptions) => {
     const WithRootProvider = (inProps: Props) => {
       const props = withPropsContext(inProps)
-      const [variantProps, otherProps] = slotRecipeFn.splitVariantProps(props)
+      const [variantProps, otherProps]: [Props, Props] = splitProps(props, variantKeys)
       const [local, propsWithoutChildren]: [Props, Props] = splitProps(otherProps, ['children'])
 
       const resolvedSlots = createMemo(() => {
@@ -290,7 +341,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
             },
           })
           if (typeof Component !== 'string') return createComponent(Component as Component<Props>, rootProps)
-          return createComponent(Dynamic, mergeProps(rootProps, { component: Component }))
+          return createComponent(Dynamic as Component<Props>, mergeProps(rootProps, { component: Component }))
         },
       })
     }
@@ -303,12 +354,12 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
     const StyledComponent = __FACTORY__(Component, {}, options as ContextFactoryOptions | undefined)
     const WithProvider = (inProps: Props) => {
       const props = withPropsContext(inProps)
-      const [variantProps, restProps] = slotRecipeFn.splitVariantProps(props)
+      const [variantProps, restProps]: [Props, Props] = splitProps(props, variantKeys)
       const [local, propsWithoutChildren]: [Props, Props] = splitProps(restProps, ['children'])
 
       const forwardedProps: Props = {}
       options?.forwardProps?.forEach((key) => {
-        if (key in variantProps) {
+        if (variantKeys.includes(key)) {
           Object.defineProperty(forwardedProps, key, { get: () => variantProps[key], enumerable: true })
         }
       })
@@ -318,15 +369,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
       })
       const defaultProps = createDefaultProps(options)
 
-      const resolvedProps = createMemo(() => {
-        const defaults = defaultProps()
-        const propsWithClass = defaults ? mergeProps(defaults, propsWithoutChildren) : propsWithoutChildren
-        const slots = resolvedSlots()
-        const resolved = resolveProps(propsWithClass, slots[slot])
-        resolved.class = cx(resolved.class as string, slots._classNameMap?.[slot])
-        resolved['data-slot'] = slot
-        return resolved
-      })
+      const resolvedProps = resolveSlotProps(withDefaultProps(propsWithoutChildren, options, defaultProps), resolvedSlots, slot, forwardsSlotStyles(options))
 
       return createComponent(SlotStylesContext.Provider, {
         value: resolvedSlots,
@@ -355,15 +398,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
       const [local, propsWithoutChildren]: [Props, Props] = splitProps(props, ['children'])
       const defaultProps = createDefaultProps(options)
 
-      const resolvedProps = createMemo(() => {
-        const defaults = defaultProps()
-        const propsWithClass = defaults ? mergeProps(defaults, propsWithoutChildren) : propsWithoutChildren
-        const slots = resolvedSlots()
-        const resolved = resolveProps(propsWithClass, slots[slot])
-        resolved.class = cx(resolved.class as string, slots._classNameMap?.[slot])
-        resolved['data-slot'] = slot
-        return resolved
-      })
+      const resolvedProps = resolveSlotProps(withDefaultProps(propsWithoutChildren, options, defaultProps), resolvedSlots, slot, forwardsSlotStyles(options))
 
       return createComponent(
         StyledComponent as Component<Props>,

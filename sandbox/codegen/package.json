@@ -11,7 +11,7 @@
     "build": "pnpm codegen && tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
-    "typecheck": "tsgo --noEmit"
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p __tests__/frameworks/solid-v2"
   },
   "dependencies": {
     "react": "19.2.8",
@@ -25,6 +25,7 @@
     "@pandacss/vite": "workspace:*",
     "@preact/preset-vite": "2.10.6",
     "@solidjs/testing-library": "0.8.10",
+    "@solidjs/web": "2.0.0-rc.23",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/preact": "3.2.4",
     "@testing-library/react": "16.3.3",
@@ -42,11 +43,12 @@
     "jsdom": "27.2.0",
     "preact": "10.29.8",
     "solid-js": "1.9.15",
+    "solid-js-v2": "npm:solid-js@2.0.0-rc.23",
     "tsx": "4.20.6",
     "typescript": "6.0.3",
     "vite": "7.3.6",
-    "vitest": "4.1.11",
     "vite-plugin-solid": "2.11.14",
+    "vitest": "4.1.11",
     "vue": "3.5.42"
   }
 }

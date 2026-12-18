@@ -571,4 +571,65 @@ describe('styled factory reactivity', () => {
     setOn(false)
     expect(renders).toBe(initial)
   })
+
+  test('a child that renders nothing is created once', () => {
+    let renders = 0
+    const Empty = () => {
+      renders++
+      return undefined
+    }
+
+    render(() => (
+      <styled.div>
+        <Empty />
+      </styled.div>
+    ))
+
+    expect(renders).toBe(1)
+  })
+
+  test('a child that renders nothing is created once through nested styled()', () => {
+    const Inner = styled('div')
+    const Outer = styled((props: any) => <Inner {...props} />)
+    let renders = 0
+    const Empty = () => {
+      renders++
+      return undefined
+    }
+
+    render(() => (
+      <Outer>
+        <Empty />
+      </Outer>
+    ))
+
+    expect(renders).toBe(1)
+  })
+
+  test('a pattern prop change updates the class', () => {
+    const [direction, setDirection] = createSignal<'row' | 'column'>('row')
+
+    const { container } = render(() => <Stack direction={direction()}>x</Stack>)
+    setDirection('column')
+
+    expect(container.firstElementChild?.getAttribute('class')).toBe('d_flex flex-d_column gap_8px')
+  })
+
+  test('an html prop change updates the attribute', () => {
+    const [width, setWidth] = createSignal(1)
+
+    const { container } = render(() => <styled.img htmlWidth={width()} />)
+    setWidth(2)
+
+    expect(container.firstElementChild?.getAttribute('width')).toBe('2')
+  })
+
+  test('an html prop added later through a spread sets the attribute', () => {
+    const [on, setOn] = createSignal(false)
+
+    const { container } = render(() => <styled.img {...(on() ? { htmlWidth: 2 } : {})} />)
+    setOn(true)
+
+    expect(container.firstElementChild?.getAttribute('width')).toBe('2')
+  })
 })

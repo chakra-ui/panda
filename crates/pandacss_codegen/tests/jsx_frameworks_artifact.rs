@@ -176,8 +176,8 @@ fn emits_recipe_contexts_for_supported_non_react_frameworks() {
 fn non_react_slot_recipe_contexts_preserve_style_prop_modes() {
     for (framework, marker) in [
         ("preact", "css.raw(slotStyles, restProps.css)"),
-        ("solid", "css.raw(slotStyles, restProps.css)"),
-        ("solid-v2", "css.raw(slotStyles, restProps.css)"),
+        ("solid", "css.raw(slotStyles(), local.css)"),
+        ("solid-v2", "css.raw(slotStyles(), props.css)"),
         ("vue", "css.raw(slotStyles, restProps.css)"),
     ] {
         let mut config = config(framework);
@@ -214,17 +214,17 @@ fn solid_slot_recipe_context_supports_function_default_props() {
     assert!(
         code.contains("typeof defaults === 'function' ? createMemo(defaults) : () => defaults")
     );
+    assert!(code.contains("options?.defaultProps ? mergeProps(defaultProps, props) : props"));
     assert!(code.contains(
-        "const propsWithClass = defaults ? mergeProps(defaults, propsWithoutChildren) : propsWithoutChildren"
+        "resolveSlotProps(withDefaultProps(propsWithoutChildren, options, defaultProps), resolvedSlots, slot, forwardsSlotStyles(options))"
     ));
-    assert!(code.contains("const slots = resolvedSlots()"));
-    assert!(code.contains("const resolved = resolveProps(propsWithClass, slots[slot])"));
+    assert!(!code.contains("...restProps"));
     assert!(code.contains("return local.children ?? defaultProps()?.children"));
     assert!(code.contains("const forwardedProps = {}"));
     assert!(code.contains("Object.defineProperty(forwardedProps, key, { get: () => variantProps[key], enumerable: true })"));
     assert!(code.contains("mergeProps(resolvedProps, forwardedProps, {"));
     assert!(code.contains("styles._classNameMap = slotRecipeFn.classNameMap"));
-    assert!(code.contains("resolved.class = cx(resolved.class, slots._classNameMap?.[slot])"));
+    assert!(code.contains("return cx(own, resolvedSlots()._classNameMap?.[slot])"));
     assert!(code.contains("value: resolvedSlots,"));
     assert!(!code.contains("resolvedSlots._classNameMap"));
     assert!(!code.contains("options?.defaultProps?.class"));
@@ -418,11 +418,12 @@ fn solid_v2_factory_and_slot_context_preserve_class_values() {
     assert!(
         factory.contains("mergeSolidClass(classes(), mergedProps.class, mergedProps.className)")
     );
-    assert!(context.contains("mergeSolidClass(slotStyles, restProps.class)"));
-    assert!(context.contains("mergeSolidClass(css(slotStyles), restProps.class)"));
+    assert!(context.contains("mergeSolidClass(slotStyles(), props.class)"));
+    assert!(context.contains("mergeSolidClass(css(slotStyles()), props.class)"));
     assert!(
-        context.contains("mergeSolidClass(undefined, resolved.class, slots._classNameMap?.[slot])")
+        context.contains("mergeSolidClass(undefined, own, resolvedSlots()._classNameMap?.[slot])")
     );
+    assert!(!context.contains("...restProps"));
 }
 
 #[test]

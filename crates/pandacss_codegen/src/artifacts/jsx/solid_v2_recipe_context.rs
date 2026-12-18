@@ -1,9 +1,7 @@
 use pandacss_config::JsxStylePropsConfig;
 
 use super::jsx_helper::{type_import, value_import};
-use super::solid_recipe_context::{
-    CREATE_RECIPE_CONTEXT_TYPES, CREATE_SLOT_RECIPE_CONTEXT_TYPES, slot_resolve_props,
-};
+use super::solid_recipe_context::{CREATE_RECIPE_CONTEXT_TYPES, CREATE_SLOT_RECIPE_CONTEXT_TYPES};
 use crate::{CodegenContext, ImportDecl, Item, Module, RuntimeImport};
 
 pub(super) fn recipe_module(ctx: CodegenContext<'_>) -> Module {
@@ -58,11 +56,25 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
         JsxStylePropsConfig::All => vec!["sva"],
         JsxStylePropsConfig::Minimal | JsxStylePropsConfig::None => vec!["css", "sva"],
     };
-    let resolve_props = match mode {
-        JsxStylePropsConfig::None => {
-            "return { ...restProps, class: mergeSolidClass(css(slotStyles as SystemStyleObject), restProps.class) }"
-        }
-        _ => slot_resolve_props(mode),
+    let (local_keys, style_source, css_getter, class_expr) = match mode {
+        JsxStylePropsConfig::All => (
+            "'unstyled', 'class'",
+            "() => (props.unstyled || isConfigRecipe ? {} : slotStyles()) as Props, ",
+            "",
+            "props.class",
+        ),
+        JsxStylePropsConfig::Minimal => (
+            "'unstyled', 'class', 'css'",
+            "",
+            "get css() {\n        return props.unstyled || isConfigRecipe ? props.css : css.raw(slotStyles() as SystemStyleObject, props.css as SystemStyleObject)\n      },\n      ",
+            "props.class",
+        ),
+        JsxStylePropsConfig::None => (
+            "'unstyled', 'class'",
+            "",
+            "",
+            "mergeSolidClass(css(slotStyles() as SystemStyleObject), props.class)",
+        ),
     };
     Module::new()
         .with_import(value_import(
@@ -131,7 +143,10 @@ pub(super) fn slot_recipe_module(ctx: CodegenContext<'_>) -> Module {
             "{CREATE_SLOT_RECIPE_CONTEXT_TYPES}\n\n{}",
             CREATE_SLOT_RECIPE_CONTEXT_RUNTIME
                 .replace("__FACTORY__", &factory)
-                .replace("__RESOLVE_PROPS__", resolve_props)
+                .replace("__LOCAL_KEYS__", local_keys)
+                .replace("__STYLE_SOURCE__", style_source)
+                .replace("__CSS_GETTER__", css_getter)
+                .replace("__CLASS_EXPR__", class_expr)
         )))
 }
 
@@ -142,7 +157,10 @@ type ContextFactoryOptions = JsxFactoryOptions<JsxRecipeProps<ElementType, {}>>
 function withDefaults(defaults: Props, props: Props): Props {
   const fallback: Props = {}
   for (const key of Object.keys(defaults)) {
-    Object.defineProperty(fallback, key, { enumerable: true, get: () => (props[key] === undefined ? defaults[key] : props[key]) })
+    Object.defineProperty(fallback, key, { enumerable: true, get: () => {
+      const value = props[key]
+      return value === undefined ? defaults[key] : value
+    } })
   }
   return merge(props, fallback)
 }
@@ -186,7 +204,10 @@ type ContextFactoryOptions = JsxFactoryOptions<JsxRecipeProps<ElementType, {}>>
 function withDefaults(defaults: Props, props: Props): Props {
   const fallback: Props = {}
   for (const key of Object.keys(defaults)) {
-    Object.defineProperty(fallback, key, { enumerable: true, get: () => (props[key] === undefined ? defaults[key] : props[key]) })
+    Object.defineProperty(fallback, key, { enumerable: true, get: () => {
+      const value = props[key]
+      return value === undefined ? defaults[key] : value
+    } })
   }
   return merge(props, fallback)
 }
@@ -251,12 +272,20 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
   const slotRecipeFn = isRuntimeRecipe ? recipe as SlotRecipeRuntime : sva(recipe.config ?? recipe as AnySlotRecipeDefinition) as unknown as SlotRecipeRuntime
   const variantKeys = new Set<PropertyKey>(slotRecipeFn.variantKeys)
 
-  const resolveProps = (props: Props, slotStyles: unknown): Props => {
-    const { unstyled, ...restProps } = props
-    if (unstyled) return restProps
-    if (isConfigRecipe) return { ...restProps, class: mergeSolidClass(slotStyles as string, restProps.class) }
-    __RESOLVE_PROPS__
+  const resolveSlotProps = (props: Props, resolvedSlots: Accessor<SlotStyles>, slot: string): Props => {
+    const restProps = omit(props, __LOCAL_KEYS__)
+    const slotStyles = () => resolvedSlots()[slot]
+    return merge(__STYLE_SOURCE__restProps, {
+      __CSS_GETTER__get class() {
+        const own = props.unstyled ? props.class : isConfigRecipe ? mergeSolidClass(slotStyles() as string, props.class) : __CLASS_EXPR__
+        return mergeSolidClass(undefined, own, resolvedSlots()._classNameMap?.[slot])
+      },
+      'data-slot': slot,
+    })
   }
+
+  const withDefaultProps = (props: Props, options: SlotOptions | undefined, defaultProps: Accessor<Props | undefined>): Props =>
+    options?.defaultProps ? merge(() => withDefaults(defaultProps() ?? {}, props)) : props
 
   const createDefaultProps = (options?: SlotOptions): Accessor<Props | undefined> => {
     const defaults = options?.defaultProps
@@ -313,15 +342,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
       const resolvedSlots = createMemo(() => resolveSlots(props))
       const defaultProps = createDefaultProps(options)
 
-      const resolvedProps = createMemo(() => {
-        const defaults = defaultProps()
-        const propsWithClass = defaults ? withDefaults(defaults, propsWithoutChildren) : propsWithoutChildren
-        const slots = resolvedSlots()
-        const resolved = resolveProps(propsWithClass, slots[slot])
-        resolved.class = mergeSolidClass(undefined, resolved.class, slots._classNameMap?.[slot])
-        resolved['data-slot'] = slot
-        return resolved
-      })
+      const resolvedProps = resolveSlotProps(withDefaultProps(propsWithoutChildren, options, defaultProps), resolvedSlots, slot)
 
       return createComponent(SlotStylesContext, {
         value: resolvedSlots,
@@ -350,15 +371,7 @@ export function createSlotRecipeContext<R extends SlotRecipeContextInput>(recipe
       const propsWithoutChildren = omit(props, 'children')
       const defaultProps = createDefaultProps(options)
 
-      const resolvedProps = createMemo(() => {
-        const defaults = defaultProps()
-        const propsWithClass = defaults ? withDefaults(defaults, propsWithoutChildren) : propsWithoutChildren
-        const slots = resolvedSlots()
-        const resolved = resolveProps(propsWithClass, slots[slot])
-        resolved.class = mergeSolidClass(undefined, resolved.class, slots._classNameMap?.[slot])
-        resolved['data-slot'] = slot
-        return resolved
-      })
+      const resolvedProps = resolveSlotProps(withDefaultProps(propsWithoutChildren, options, defaultProps), resolvedSlots, slot)
 
       return createComponent(
         StyledComponent as Component<Props>,

@@ -1,0 +1,17 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "solid-js": [
+        "../../../node_modules/solid-js-v2"
+      ],
+      "solid-js/internal": [
+        "../../../node_modules/solid-js-v2/types/internal.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "."
+  ],
+  "exclude": []
+}

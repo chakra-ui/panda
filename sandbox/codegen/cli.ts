@@ -8,6 +8,7 @@ const scenarioList = [
   'preact',
   'react',
   'solid',
+  'solid-v2',
   'vue',
   'strict-tokens',
   'strict-property-values',

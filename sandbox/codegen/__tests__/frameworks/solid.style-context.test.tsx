@@ -411,4 +411,207 @@ describe('style context reactivity', () => {
 
     expect(container.querySelector('div')?.getAttribute('data-component')).toBe('mine')
   })
+
+  test('a child that renders nothing is created once in a slot part', () => {
+    let renders = 0
+    const Empty = () => {
+      renders++
+      return null
+    }
+
+    render(() => (
+      <Root>
+        <Label>
+          <Empty />
+        </Label>
+      </Root>
+    ))
+
+    expect(renders).toBe(1)
+  })
+
+  test('JSX passed in a prop is not re-created when another prop changes on withProvider', () => {
+    const IconRoot = withProvider((props: any) => <div class={props.class}>{props.icon}</div>, 'root')
+    const [title, setTitle] = createSignal('a')
+    let renders = 0
+    const Spinner = () => {
+      renders++
+      return <span />
+    }
+
+    const { container } = render(() => <IconRoot title={title()} icon={<Spinner />} />)
+    setTitle('b')
+
+    expect(renders).toBe(1)
+    expect(container.querySelector('span')).not.toBeNull()
+  })
+
+  test('JSX passed in a prop is not re-created when another prop changes on withContext', () => {
+    const IconLabel = withContext((props: any) => <span class={props.class}>{props.icon}</span>, 'root')
+    const [title, setTitle] = createSignal('a')
+    let renders = 0
+    const Spinner = () => {
+      renders++
+      return <i />
+    }
+
+    const { container } = render(() => (
+      <Root>
+        <IconLabel title={title()} icon={<Spinner />} />
+      </Root>
+    ))
+    setTitle('b')
+
+    expect(renders).toBe(1)
+    expect(container.querySelector('i')).not.toBeNull()
+  })
+
+  test('unstyled drops the slot class but keeps the user class and data-slot', () => {
+    const { container } = render(() => (
+      <Root unstyled class="custom">
+        x
+      </Root>
+    ))
+
+    expect(container.firstChild).toMatchInlineSnapshot(`
+      <div
+        class="custom"
+        data-slot="root"
+      >
+        x
+      </div>
+    `)
+  })
+
+  test('a style prop passed as undefined removes the slot style on a runtime sva part', () => {
+    const card = createSlotRecipeContext(sva({ slots: ['root'], base: { root: { color: 'red.500', mx: '2' } } }))
+    const CardRoot = card.withProvider('div', 'root')
+
+    const { container } = render(() => <CardRoot color={undefined} />)
+
+    expect(container.firstElementChild?.getAttribute('class')).toBe('mx_2')
+  })
+})
+
+describe('style context forwarded slot styles', () => {
+  const widthCard = createSlotRecipeContext(sva({ slots: ['root', 'label'], base: { root: { width: '4', color: 'red.500' }, label: { width: '2' } } }))
+  const WidthHost = (props: { class?: string; width?: string }) => <div class={props.class} data-width={props.width} />
+
+  test('a slot style listed in forwardProps reaches the component on withProvider', () => {
+    const Part = widthCard.withProvider(WidthHost, 'root', { forwardProps: ['width'] })
+
+    const { container } = render(() => <Part />)
+
+    expect(container.firstElementChild?.getAttribute('data-width')).toBe('4')
+    expect(container.firstElementChild?.getAttribute('class')).toBe('c_red.500')
+  })
+
+  test('a slot style accepted by shouldForwardProp reaches the component on withProvider', () => {
+    const Part = widthCard.withProvider(WidthHost, 'root', { shouldForwardProp: (prop: string) => prop === 'width' })
+
+    const { container } = render(() => <Part />)
+
+    expect(container.firstElementChild?.getAttribute('data-width')).toBe('4')
+    expect(container.firstElementChild?.getAttribute('class')).toBe('c_red.500')
+  })
+
+  test('a slot style listed in forwardProps reaches the component on withContext', () => {
+    const Root = widthCard.withProvider('div', 'root')
+    const Label = widthCard.withContext(WidthHost, 'label', { forwardProps: ['width'] })
+
+    const { container } = render(() => (
+      <Root>
+        <Label />
+      </Root>
+    ))
+
+    expect(container.querySelector('[data-width]')?.getAttribute('data-width')).toBe('2')
+  })
+
+  test('a slot style that is also a variant key is forwarded on withProvider', () => {
+    const variantCard = createSlotRecipeContext(
+      sva({
+        slots: ['root', 'label'],
+        base: { root: { width: '4' }, label: { width: '2' } },
+        variants: { width: { wide: { root: { color: 'red.500' } } } },
+      }),
+    )
+    const Part = variantCard.withProvider(WidthHost, 'root', { forwardProps: ['width'] })
+
+    const { container } = render(() => <Part />)
+
+    expect(container.firstElementChild?.getAttribute('data-width')).toBe('4')
+  })
+
+  test('a slot style that is also a variant key is forwarded on withContext', () => {
+    const variantCard = createSlotRecipeContext(
+      sva({
+        slots: ['root', 'label'],
+        base: { root: { width: '4' }, label: { width: '2' } },
+        variants: { width: { wide: { root: { color: 'red.500' } } } },
+      }),
+    )
+    const Root = variantCard.withProvider('div', 'root')
+    const Label = variantCard.withContext(WidthHost, 'label', { forwardProps: ['width'] })
+
+    const { container } = render(() => (
+      <Root>
+        <Label />
+      </Root>
+    ))
+
+    expect(container.querySelector('[data-width]')?.getAttribute('data-width')).toBe('2')
+  })
+
+  test('a passed prop overrides the forwarded slot style', () => {
+    const Part = widthCard.withProvider(WidthHost, 'root', { forwardProps: ['width'] })
+
+    const { container } = render(() => <Part width="8" />)
+
+    expect(container.firstElementChild?.getAttribute('data-width')).toBe('8')
+  })
+})
+
+describe('style context props added after first render', () => {
+  test('withProvider receives attributes and style props added later', () => {
+    const [on, setOn] = createSignal(false)
+
+    const { container } = render(() => <Root {...(on() ? { 'aria-label': 'x', mx: '2' } : {})} />)
+    setOn(true)
+
+    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('x')
+    expect(container.firstElementChild?.getAttribute('class')).toContain('mx_2')
+  })
+
+  test('withProvider applies a variant added later', () => {
+    const [on, setOn] = createSignal(false)
+
+    const { container } = render(() => <Root {...(on() ? { visual: 'outline' } : {})} />)
+    setOn(true)
+
+    expect(container.firstElementChild?.getAttribute('class')).toContain('slot-button__root--visual_outline')
+  })
+
+  test('a runtime sva withProvider part receives style props added later', () => {
+    const card = createSlotRecipeContext(sva({ slots: ['root'], base: { root: { color: 'red.500' } } }))
+    const CardRoot = card.withProvider('div', 'root')
+    const [on, setOn] = createSignal(false)
+
+    const { container } = render(() => <CardRoot {...(on() ? { 'aria-label': 'x', mx: '2' } : {})} />)
+    setOn(true)
+
+    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('x')
+    expect(container.firstElementChild?.getAttribute('class')).toBe('c_red.500 mx_2')
+  })
+
+  test('withRootProvider receives attributes added later', () => {
+    const { withRootProvider } = createSlotRecipeContext(slotButton)
+    const RootProvider = withRootProvider('div')
+    const [on, setOn] = createSignal(false)
+
+    const { container } = render(() => <RootProvider {...(on() ? { 'aria-label': 'x' } : {})} />)
+    setOn(true)
+
+    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('x')
+  })
 })

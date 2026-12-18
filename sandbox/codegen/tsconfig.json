@@ -26,5 +26,6 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "styled-system", "__tests__"],
+  "exclude": ["__tests__/frameworks/solid-v2"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -7,6 +7,7 @@ import { UserConfig } from 'vite'
 import { UserConfig as TestUserConfig } from 'vitest'
 
 import { createRequire } from 'module'
+import { fileURLToPath } from 'url'
 
 const typecheck = Boolean(process.env.TYPECHECK)
 
@@ -111,6 +112,27 @@ const options: TestUserConfig = {
       setupFiles: ['node_modules/@testing-library/jest-dom/vitest'],
       isolate: false,
       globals: true,
+    },
+  },
+  // Solid 2 is installed as `solid-js-v2` next to Solid 1.9, so `solid-js` is aliased here
+  // and `@solidjs/web` is inlined to pick the alias up.
+  'solid-v2': {
+    resolve: {
+      alias: [
+        {
+          find: /^solid-js(\/.*)?$/,
+          replacement: 'solid-js-v2$1',
+          customResolver(source) {
+            return this.resolve(source, fileURLToPath(import.meta.url), { skipSelf: true })
+          },
+        },
+      ],
+      conditions: ['development', 'browser'],
+    },
+    test: {
+      include: ['**/__tests__/frameworks/solid-v2/*.{test,spec}.ts'],
+      environment: 'jsdom',
+      server: { deps: { inline: ['@solidjs/web'] } },
     },
   },
 } as Record<string, UserConfig>
