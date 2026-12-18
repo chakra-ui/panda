@@ -1,5 +1,12 @@
 # @pandacss/preset-base
 
+## 2.8.0
+
+### Patch Changes
+
+- 38b5fda: Fix the SVG `d` property emitting the same `.d_*` class as `display`. `d` now uses the `svg-d` class prefix.
+- @pandacss/types@2.8.0
+
 ## 2.7.0
 
 ### Patch Changes

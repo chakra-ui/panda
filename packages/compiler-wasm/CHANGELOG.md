@@ -1,5 +1,14 @@
 # @pandacss/compiler-wasm
 
+## 2.8.0
+
+### Patch Changes
+
+- 23de7bf: The condition order warning no longer fires for conditions on different pseudo-elements, like `_before` and
+  `_after`, and its help no longer suggests a selector that matches nothing.
+- @pandacss/compiler-shared@2.8.0
+  - @pandacss/types@2.8.0
+
 ## 2.7.0
 
 ### Minor Changes

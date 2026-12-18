@@ -1,5 +1,28 @@
 # @pandacss/compiler
 
+## 2.8.0
+
+### Patch Changes
+
+- 23de7bf: The condition order warning no longer fires for conditions on different pseudo-elements, like `_before` and
+  `_after`, and its help no longer suggests a selector that matches nothing.
+- 3738876: Add the opt-in `sort-properties` rule: it sorts style properties by group (layout, box, typography, visuals,
+  then conditions) and autofixes without changing the generated CSS.
+- f3cafc1: Fix `no-dynamic-styling` for `css` and `*Css` props passed through a component:
+
+  - A component's own `css` / `*Css` prop passed to `css()` or a `css` prop is no longer reported.
+  - Runtime values in a `css` / `*Css` prop are now reported on any component, not only configured ones.
+
+- 1f77705: Fix Solid JSX render issues:
+
+  - Children and JSX props are no longer created twice or re-created when another prop changes.
+  - Pattern props, `html*` props and props added later through a spread now update after the first render.
+  - Slot recipe parts mount about 2x faster and update about 10x faster.
+
+- @pandacss/compiler-shared@2.8.0
+  - @pandacss/config@2.8.0
+  - @pandacss/types@2.8.0
+
 ## 2.7.0
 
 ### Minor Changes

@@ -1,5 +1,19 @@
 # @pandacss/dev
 
+## 2.8.0
+
+### Patch Changes
+
+- Updated dependencies [23de7bf]
+- Updated dependencies [3738876]
+- Updated dependencies [f3cafc1]
+- Updated dependencies [1f77705]
+  - @pandacss/compiler@2.8.0
+  - @pandacss/cli@2.8.0
+  - @pandacss/postcss@2.8.0
+  - @pandacss/config@2.8.0
+  - @pandacss/types@2.8.0
+
 ## 2.7.0
 
 ### Patch Changes
