@@ -96,6 +96,7 @@ Alpha: needs `oxlint` and `@oxlint/plugins`, and binds one Panda project per run
 | `no-shorthand-longhand-mix` | opt-in               | —        |
 | `consistent-property-style` | opt-in               | —        |
 | `prefer-text-style`         | opt-in               | —        |
+| `sort-properties`           | opt-in               | —        |
 
 "Recommended" means `panda.configs.recommended()` enables it for ESLint. Oxlint doesn't read that config at all, so
 nothing is automatic there, every row in your `.oxlintrc.json` `rules` block is something you opted into.
@@ -299,6 +300,27 @@ css({ margin: '4', marginLeft: '5' })
 
 // ✅
 css({ marginTop: '4', marginLeft: '5' })
+```
+
+#### sort-properties
+
+Sorts style keys by group: layout first, then box model, typography, visuals, and conditions last. Autofixable, and the
+generated CSS doesn't change. Spreads and props that aren't styles stay where they are, and keys never move across a
+blank line.
+
+```tsx
+// ❌
+css({ color: 'red', _hover: { color: 'blue' }, margin: '4', display: 'flex' })
+
+// ✅
+css({ display: 'flex', margin: '4', color: 'red', _hover: { color: 'blue' } })
+```
+
+Reorder the groups with `groupOrder`, or set `allowLineSeparatedGroups: false` to sort across blank lines. A custom
+utility joins a group with `group: 'Color'` in its config.
+
+```ts
+'@pandacss/sort-properties': ['warn', { groupOrder: ['Display', 'Position', 'Margin', 'Color'] }]
 ```
 
 ## Hygiene rules
