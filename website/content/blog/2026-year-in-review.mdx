@@ -74,11 +74,6 @@ whole team held to one rule: if your code worked on 1.x, it should work on 2.0.
 
 **[Panda 2.0](/blog/panda-css-v2)** shipped in September.
 
-Getting there meant switching the old engine off. I removed the TypeScript pipeline
-([#3578](https://github.com/chakra-ui/panda/pull/3578)), set up the beta in June, and wrote the
-[upgrade guide](/docs/get-started/upgrading-to-v2).
-
-- A cold parse of 100 files went from 187ms to 7.5ms, and re-reading one file in watch mode from 652µs to 1.8µs
 - `staticCss` builds are **about 85 times faster**, and generated types need **about 99% fewer** TypeScript
   instantiations
 - The engine also runs in the browser through WebAssembly, so the playground and StackBlitz use it too
