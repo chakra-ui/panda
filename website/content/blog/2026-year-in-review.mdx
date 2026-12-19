@@ -78,7 +78,7 @@ Getting there meant switching the old engine off. I removed the TypeScript pipel
 ([#3578](https://github.com/chakra-ui/panda/pull/3578)), set up the beta in June, and wrote the
 [upgrade guide](/docs/get-started/upgrading-to-v2).
 
-- A cold parse of 100 files went from 177ms to 7.6ms, and re-reading one file in watch mode from 652µs to 1.8µs
+- A cold parse of 100 files went from 187ms to 7.5ms, and re-reading one file in watch mode from 652µs to 1.8µs
 - `staticCss` builds are **about 85 times faster**, and generated types need **about 99% fewer** TypeScript
   instantiations
 - The engine also runs in the browser through WebAssembly, so the playground and StackBlitz use it too
@@ -102,8 +102,8 @@ Getting there meant switching the old engine off. I removed the TypeScript pipel
 
 2.0 also brought **design systems you can publish**, which I built on the new engine
 ([#3604](https://github.com/chakra-ui/panda/pull/3604), [#3627](https://github.com/chakra-ui/panda/pull/3627),
-[#3634](https://github.com/chakra-ui/panda/pull/3634)). Build one with Panda, ship it as a package, and apps that install
-it get your tokens, recipes and types, plus only the CSS they use. The
+[#3634](https://github.com/chakra-ui/panda/pull/3634)). Build one with Panda, ship it as a package, and apps that
+install it get your tokens, recipes and types, plus only the CSS they use. The
 [design systems guide](/docs/design-systems/overview) covers it end to end, and `panda studio` shows what's inside one.
 
 ## A new home for the docs
@@ -168,8 +168,6 @@ Plenty of smaller fixes landed too:
 {/* TODO(lope): 3 to 5 tweet screenshots about Panda. Alt text = the tweet's words, link the original under each. */}
 
 Built something with Panda? Send it our way and we'll add it to [Built with Panda](/showcase).
-
-{/* TODO(lope): optional thank-you to a past community member, or delete this comment. */}
 
 ## Thank you, sponsors
 

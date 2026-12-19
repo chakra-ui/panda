@@ -37,10 +37,11 @@ const notProse = <P extends object>(Component: React.ComponentType<P>) => {
 }
 
 function BlogImage(props: React.ComponentProps<'img'>) {
+  const sized = props.width != null && props.height != null
   return (
     <img
       alt=""
-      loading="lazy"
+      loading={sized ? 'lazy' : undefined}
       decoding="async"
       {...props}
       className={css({ rounded: 'md', maxW: 'full', h: 'auto' })}
