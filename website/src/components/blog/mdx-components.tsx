@@ -36,6 +36,18 @@ const notProse = <P extends object>(Component: React.ComponentType<P>) => {
   return Wrapped
 }
 
+function BlogImage(props: React.ComponentProps<'img'>) {
+  return (
+    <img
+      alt=""
+      loading="lazy"
+      decoding="async"
+      {...props}
+      className={css({ rounded: 'md', maxW: 'full', h: 'auto' })}
+    />
+  )
+}
+
 /**
  * Blog posts are rendered by the `prose` recipe from `@pandacss/preset-typography`.
  * Only components that need to be components stay here; every plain element is
@@ -47,9 +59,8 @@ export const blogMdxComponents: MDXComponents = {
 
   a: BlogLink,
   pre: Pre,
-  img: (props: React.ComponentProps<'img'>) => (
-    <img alt="" {...props} className={css({ rounded: 'md' })} />
-  ),
+  img: BlogImage,
+  Image: BlogImage,
 
   'code-block': notProse(CodeBlock),
   Callout: notProse(Callout),
