@@ -31,7 +31,7 @@
     "@pandacss/vite": "workspace:*",
     "eslint-plugin-qwik": "1.20.0",
     "typescript": "6.0.3",
-    "undici": "7.29.0",
+    "undici": "8.14.1",
     "vite": "7.3.6",
     "vite-tsconfig-paths": "5.1.4"
   }
