@@ -166,6 +166,23 @@ npx -y @pandacss/mcp
 
 See [MCP server](/docs/get-started/mcp-server).
 
+### Sort properties with the lint rule
+
+The community Prettier plugin, `@pandabox/prettier-plugin`, depends on `@pandacss/core` and `@pandacss/node`, which v2
+removed. Drop it from your Prettier config and turn on the
+[`sort-properties`](/docs/get-started/linting#sort-properties) rule instead. It sorts style keys by group, runs in
+ESLint and oxlint, and fixes them with `--fix`.
+
+```js
+// eslint.config.js
+import panda from '@pandacss/eslint-plugin'
+
+export default [
+  await panda.configs.recommended({ configPath: './panda.config.ts' }),
+  { rules: { '@pandacss/sort-properties': 'warn' } }
+]
+```
+
 ### Compound variants are their own class
 
 v1 merged compound-variant styles into the `css` prop, so a `textStyle` in `css` replaced the compound's text style. v2
