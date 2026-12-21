@@ -1,5 +1,11 @@
 # @pandacss/compiler-shared
 
+## 2.8.0
+
+### Patch Changes
+
+- @pandacss/types@2.8.0
+
 ## 2.7.0
 
 ### Patch Changes
