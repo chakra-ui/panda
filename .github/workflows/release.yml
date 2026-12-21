@@ -102,7 +102,7 @@ jobs:
   build-wasm:
     name: Build wasm artifacts
     if: ${{ github.repository == 'chakra-ui/panda' || github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -135,7 +135,7 @@ jobs:
   build-wasi:
     name: Build wasi artifact
     if: ${{ github.repository == 'chakra-ui/panda' || github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -173,7 +173,7 @@ jobs:
       - build-native
       - build-wasm
       - build-wasi
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       pull-requests: write
