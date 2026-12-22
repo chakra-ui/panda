@@ -90,9 +90,12 @@ export function reportTokenViolations(
     const leaf = entry.valueSpans?.find((v) => v.value === hit && !tokenCalls.includes(v))
     if (suggestions.length > 0 && leaf && text) {
       const range: [number, number] = [source.index(leaf.span.start), source.index(leaf.span.end)]
+      // Keep the replaced literal's own quote style.
+      const quote = text[range[0]]
+      const isQuoted = quote === '"' || quote === "'" || quote === '`'
       descriptor.suggest = suggestions.map((s) => ({
         desc: `Use the token "${s.token}"`,
-        fix: (fixer) => fixer.replaceTextRange(range, `'${s.token}'`),
+        fix: (fixer) => fixer.replaceTextRange(range, isQuoted ? `${quote}${s.token}${quote}` : `'${s.token}'`),
       }))
     }
 
