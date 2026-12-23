@@ -1,5 +1,12 @@
 # @pandacss/config
 
+## 2.9.0
+
+### Patch Changes
+
+- @pandacss/compiler-shared@2.9.0
+  - @pandacss/types@2.9.0
+
 ## 2.8.0
 
 ### Patch Changes
