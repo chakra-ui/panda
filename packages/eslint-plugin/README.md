@@ -3,7 +3,7 @@
 ESLint rules for Panda CSS that read your actual config. They know your tokens, recipes, patterns, and utilities — so
 they catch a typo'd token, a deprecated recipe, or a hardcoded color that should be a token. 🐼
 
-There's no JSON to generate first. The plugin loads your `panda.config.ts` once and lints against it.
+The plugin loads each Panda config once and lints against it.
 
 > Beta. ESLint v9 flat config only. Most rules are report-only; a few add fixes/suggestions (noted below).
 
@@ -84,9 +84,9 @@ export default [
 
 ### oxlint
 
-The same rules run under [oxlint](https://oxc.rs) via its ESLint-compatible JS plugins (alpha — needs `oxlint` +
-`@oxlint/plugins`). Point `jsPlugins` at the `@pandacss/eslint-plugin/oxlint` entry and enable the rules in
-`.oxlintrc.json`:
+Install [Oxlint](https://oxc.rs) and register the plugin once in `.oxlintrc.json` or `oxlint.config.ts`. Oxlint's
+[JavaScript plugin support](https://oxc.rs/docs/guide/usage/linter/js-plugins) is in alpha. List the rules you want to
+enable.
 
 ```json
 {
@@ -99,27 +99,45 @@ The same rules run under [oxlint](https://oxc.rs) via its ESLint-compatible JS p
 }
 ```
 
-The entry auto-discovers `panda.config.*` from the working directory; set `PANDA_CONFIG_PATH` to point at a config in a
-non-standard location.
+In a single project, Panda looks for `panda.config.*` in the working directory and its parents.
 
-**Single config per run.** Unlike the ESLint flat config (where you compose several `recommended({ configPath })`
-entries), oxlint loads a JS plugin once and binds one Panda project. For a custom path or a monorepo with several
-configs, write a tiny local plugin instead of using the entry, hardcoding the `configPath`:
+#### Lint a workspace
 
-```js
-// oxlint-panda.mjs
-import { createPandaPlugin } from '@pandacss/eslint-plugin'
+Run Oxlint from the workspace root. Panda uses `packages` from `pnpm-workspace.yaml` if set. Otherwise, it reads
+`package.json` workspaces, either an array or `workspaces.packages`.
 
-const { rules } = await createPandaPlugin({ configPath: './panda.config.ts' })
-export default { meta: { name: '@pandacss' }, rules }
+```yaml
+# pnpm-workspace.yaml
+packages:
+  - apps/*
+  - packages/*
+  - '!packages/legacy'
 ```
 
-```json
-{ "jsPlugins": ["./oxlint-panda.mjs"], "rules": { "@pandacss/no-invalid-nesting": "error" } }
+For each Panda project, put its config next to `package.json`. Panda recognizes `panda.config.ts`, `.js`, `.mts`,
+`.mjs`, `.cts`, and `.cjs`. If no package has its own config, Panda uses the single-project lookup above. Globs such as
+`packages/*` skip symlinked package directories.
+
+- `apps/web/src/app.tsx` uses `apps/web/panda.config.ts`.
+- `packages/ui/src/button.tsx` uses `packages/ui/panda.config.ts`.
+- The closest configured package wins, even if a root config also matches the file. Files outside the package's
+  `include` can still trigger `file-not-included`.
+- A root config covers the remaining files. Without one, Panda rules skip those files. You need at least one config.
+
+Panda loads every discovered config at startup, even for a single file. A broken config can stop the run. If the app
+consumes a design system via a built manifest, run `panda lib` in the UI package first. Start the Oxlint language server
+from the same root and restart it after changing a config, manifest, or workspace layout.
+
+#### Use one config for all files
+
+Set `PANDA_CONFIG_PATH` to skip discovery. Relative paths and `include` globs use the working directory. To keep a root
+config in charge of every package, run the following from the workspace root.
+
+```sh
+PANDA_CONFIG_PATH=./panda.config.ts oxlint .
 ```
 
-`oxlint.config.ts` (via `defineConfig` from `oxlint`, Node ≥22.18) works the same way — plugins are still referenced by
-path, so the setup is identical.
+For custom layouts, you can still use `createPandaPlugin({ cwd, configPath })` in a local adapter.
 
 ## Rules
 

@@ -577,32 +577,24 @@ require `@typescript-eslint/parser`; users can keep their parser.
 
 ### Oxlint ✅
 
-Shipped as a subpath of the **same** package — `@pandacss/eslint-plugin/oxlint` — not a separate package. oxlint's
-JS-plugin API is ESLint-v9 compatible, so the rule modules are reused verbatim; only the entry wrapper differs.
-
-Constraint that shapes the design: oxlint references plugins **only by module path** in `jsPlugins` (string or
-`{name, specifier}` alias), in both `.oxlintrc.json` and `oxlint.config.ts`. There is **no inline plugin/config object**
-like ESLint flat config, and no way to pass `configPath` through oxlint config. So the entry must self-initialize:
+Oxlint imports `@pandacss/eslint-plugin/oxlint` by module path in both `.oxlintrc.json` and `oxlint.config.ts`. The
+entry initializes itself with top-level `await` and exports the same rule IDs as ESLint.
 
 ```jsonc
 // .oxlintrc.json
 { "jsPlugins": ["@pandacss/eslint-plugin/oxlint"], "rules": { "@pandacss/no-invalid-nesting": "error" } }
 ```
 
-`src/oxlint.ts` does a top-level `await createPandaPlugin(...)` (oxlint imports it via dynamic import, so TLA resolves
-before the default export is read) and exports `{ meta: { name: '@pandacss' }, rules }`. `meta.name` is the oxlint rule
-prefix, kept as `@pandacss` to match the ESLint namespace. Config is auto-discovered from cwd, or `PANDA_CONFIG_PATH`.
+`PANDA_CONFIG_PATH` bypasses discovery and pins one project. Otherwise, read pnpm's `packages` first, then fall back to
+`package.json` workspaces, and collect the packages with a config next to their `package.json`. If there are none, use
+`createPandaPlugin` with its usual upward search.
 
-Limitations (inherent to oxlint's model, not ours):
+Oxlint visitors are synchronous, so load every project, plus the optional root one, before exporting the plugin. A
+broken config or compiler fails the run once, at startup, even for a single file.
 
-- **Single Panda project per run.** The entry binds one project. ESLint flat config composes several
-  `recommended({ configPath })` entries with `files` scoping; oxlint can't. For a custom path or a monorepo with several
-  configs, users write a tiny local plugin (`jsPlugins: ["./oxlint-panda.mjs"]`) that hardcodes `configPath` via
-  `createPandaPlugin`.
-- JS plugins are alpha; framework SFC parsers (Vue/Svelte/Astro) aren't supported.
-
-`createPandaPlugin` is the shared public API both the entry and any hand-written adapter call. Treat ESLint as the
-fuller-featured integration and oxlint as the single-config companion.
+Each file uses the project in its closest configured ancestor directory, after resolving symlinks. Files without a
+project get empty visitors. Selecting by directory keeps `file-not-included` active outside the project's include globs.
+Restart the language server to reload configs, design system manifests, or workspace membership.
 
 ## Rule Set
 
