@@ -9,8 +9,17 @@ function hasPandaConfig(dir: string): boolean {
   return readdirSync(dir).some((file) => /^panda\.config\.[cm]?[jt]s$/.test(file))
 }
 
+function loadError(path: string, cause: unknown): Error {
+  return new Error(`Failed to load ${path}. ${cause instanceof Error ? cause.message : cause}`, { cause })
+}
+
 function readManifest(path: string, parseText: (text: string) => any) {
-  return existsSync(path) ? parseText(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')) : undefined
+  if (!existsSync(path)) return
+  try {
+    return parseText(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))
+  } catch (cause) {
+    throw loadError(path, cause)
+  }
 }
 
 function workspacePatterns(root: string): string[] {
@@ -35,9 +44,7 @@ async function loadProject(dir: string): Promise<[string, PandaPlugin]> {
   try {
     return [dir, await createPandaPlugin({ cwd: dir })]
   } catch (cause) {
-    throw new Error(`Failed to load the Panda config in ${dir}. ${cause instanceof Error ? cause.message : cause}`, {
-      cause,
-    })
+    throw loadError(`the Panda config in ${dir}`, cause)
   }
 }
 

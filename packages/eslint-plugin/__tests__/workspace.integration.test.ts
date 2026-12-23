@@ -253,3 +253,12 @@ test.skipIf(process.platform === 'win32')('loads a symlinked config', async () =
   expect(lint(plugin, 'apps/web/src/a.tsx', 'shared')).toEqual([])
   expect(lint(plugin, 'apps/web/src/a.tsx', 'missing')).toEqual(['token'])
 })
+
+test.each([
+  ['package.json', '{"workspaces":["apps/*"],}'],
+  ['pnpm-workspace.yaml', 'packages: [apps/*'],
+])('names a malformed %s', async (file, content) => {
+  const { root } = fixture()
+  writeFileSync(join(root, file), content)
+  await expect(workspacePlugin(root)).rejects.toThrow(`Failed to load ${join(root, file)}. `)
+})
