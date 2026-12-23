@@ -26,15 +26,19 @@ Grab a warm drink 🍵 Here's how 2026 went.
 
 ## 2026 in Panda
 
-<Image
-  src="/blog/2026-year-in-review/numbers.webp"
-  alt="2026 in Panda: 21M npm downloads, 332 pull requests merged, 34 contributors, 27 first-time contributors, 183 issues closed, 0 issues left open"
-  width={1600}
-  height={900}
+<StatGrid
+  items={[
+    { label: 'npm downloads', value: '21M' },
+    { label: 'Pull requests merged', value: '334' },
+    { label: 'Contributors', value: '34' },
+    { label: 'First-time contributors', value: '27' },
+    { label: 'Issues closed', value: '184' },
+    { label: 'Issues left open', value: '0' }
+  ]}
 />
 
-That's up from 6.5M downloads in 2025. We also put out 28 releases across 1.x and 2.x, plus 21 betas on the way to 2.0,
-and crossed 6.2k stars on GitHub.
+Downloads are up from 6.5M in 2025. We also put out 29 releases across 1.x and 2.x, plus 21 betas on the way to 2.0, and
+crossed 6.2k stars on GitHub.
 
 <Image
   src="/blog/2026-year-in-review/dev-weekly-downloads.webp"
@@ -128,7 +132,7 @@ A rewrite gets tested hardest by the people who use it, and a lot of the hardeni
 
 ## After 2.0
 
-Seven minor releases followed before the year ran out.
+Eight minor releases followed before the year ran out.
 
 - **Full Astro support.** Panda now reads `.astro` files the way Astro does. We checked it against Astro's own parser on
   3,772 real `.astro` files, and it matched every one. Styles inside expressions and client `<script>` blocks get
@@ -144,26 +148,17 @@ Seven minor releases followed before the year ran out.
   [how to get coding agents to follow your design system](/blog/ai-agents-follow-your-design-system)
 - **MDX.** Styles in `.mdx` files get extracted like any other source file
 
-Plenty of smaller fixes landed too:
-
-- [@haswalt](https://github.com/haswalt) fixed Windows paths ([#4006](https://github.com/chakra-ui/panda/pull/4006))
-- [@kurkle](https://github.com/kurkle) made the style cache skip work for simple keys
-  ([#3840](https://github.com/chakra-ui/panda/pull/3840))
-- [@vrimar](https://github.com/vrimar) and [@iseraph-dev](https://github.com/iseraph-dev) fixed types
-  ([#4002](https://github.com/chakra-ui/panda/pull/4002), [#3748](https://github.com/chakra-ui/panda/pull/3748))
-- [@sangwook-dev](https://github.com/sangwook-dev) fixed the ESLint plugin's types
-  ([#3981](https://github.com/chakra-ui/panda/pull/3981))
-- [@ansible-starlight-space](https://github.com/ansible-starlight-space) fixed hashed recipes
-  ([#3953](https://github.com/chakra-ui/panda/pull/3953))
-- [@TychosDrunkElk](https://github.com/TychosDrunkElk), [@haimingZZ](https://github.com/haimingZZ),
-  [@chromeheartz](https://github.com/chromeheartz) and [@ngocanhnckh](https://github.com/ngocanhnckh) polished the docs
+Plenty of smaller fixes landed too, from Windows paths to generated types to the docs. Thank you to
+[@haswalt](https://github.com/haswalt), [@kurkle](https://github.com/kurkle), [@vrimar](https://github.com/vrimar),
+[@iseraph-dev](https://github.com/iseraph-dev), [@sangwook-dev](https://github.com/sangwook-dev),
+[@ansible-starlight-space](https://github.com/ansible-starlight-space),
+[@TychosDrunkElk](https://github.com/TychosDrunkElk), [@haimingZZ](https://github.com/haimingZZ),
+[@chromeheartz](https://github.com/chromeheartz) and [@ngocanhnckh](https://github.com/ngocanhnckh).
 
 ## What you said
 
 Didi Medina gave a talk at ReactNext '26 on
 [building a typesafe styling toolchain with Panda CSS](https://www.youtube.com/watch?v=S3D6m17Xf0o).
-
-{/* TODO(lope): 3 to 5 tweet screenshots about Panda. Alt text = the tweet's words, link the original under each. */}
 
 [Built with Panda](/showcase) got a refresh too. It now shows 19 sites, 12 of them added this year. Built something with
 Panda? Send it our way and we'll add it.

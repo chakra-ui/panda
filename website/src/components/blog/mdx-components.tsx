@@ -9,6 +9,7 @@ import { css, cx } from '@/styled-system/css'
 import { Box, Flex } from '@/styled-system/jsx'
 import type { MDXComponents } from 'mdx/types'
 import * as React from 'react'
+import { StatGrid } from './stat-grid'
 
 const EXTERNAL_HREF = /^https?:\/\//
 
@@ -71,6 +72,7 @@ export const blogMdxComponents: MDXComponents = {
   Details: notProse(Details),
   details: notProse(Details),
   Faq: notProse(Faq),
+  StatGrid: notProse(StatGrid),
   Steps: notProse(Steps),
   Tabs: notProse(Tabs),
   Tab,
