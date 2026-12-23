@@ -1,5 +1,16 @@
 # playground
 
+## 0.1.13
+
+### Patch Changes
+
+- @pandacss/compiler-shared@2.9.0
+  - @pandacss/compiler-wasm@2.9.0
+  - @pandacss/config@2.9.0
+  - @pandacss/preset-base@2.9.0
+  - @pandacss/preset-panda@2.9.0
+  - @pandacss/preset-typography@2.9.0
+
 ## 0.1.12
 
 ### Patch Changes

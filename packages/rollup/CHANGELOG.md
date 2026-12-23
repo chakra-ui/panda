@@ -1,5 +1,13 @@
 # @pandacss/rollup
 
+## 2.9.0
+
+### Patch Changes
+
+- @pandacss/compiler@2.9.0
+  - @pandacss/compiler-shared@2.9.0
+  - @pandacss/transformer@2.9.0
+
 ## 2.8.0
 
 ### Patch Changes

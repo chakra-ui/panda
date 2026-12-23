@@ -1,5 +1,11 @@
 # @pandacss/mcp
 
+## 2.9.0
+
+### Patch Changes
+
+- @pandacss/compiler@2.9.0
+
 ## 2.8.0
 
 ### Patch Changes

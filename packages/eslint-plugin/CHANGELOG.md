@@ -1,5 +1,20 @@
 # @pandacss/eslint-plugin
 
+## 2.9.0
+
+### Minor Changes
+
+- d0f8ffe: Run Oxlint once at the workspace root to lint each package with its closest Panda config. Set
+  `PANDA_CONFIG_PATH` to keep using one config for all files.
+
+### Patch Changes
+
+- da1855f: `prefer-token` suggestions now keep the quote style of the value they replace, instead of rewriting every
+  value with single quotes.
+- @pandacss/compiler@2.9.0
+  - @pandacss/compiler-shared@2.9.0
+  - @pandacss/config@2.9.0
+
 ## 2.8.0
 
 ### Minor Changes

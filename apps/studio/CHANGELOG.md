@@ -1,5 +1,15 @@
 # studio
 
+## 2.0.12
+
+### Patch Changes
+
+- @pandacss/compiler-shared@2.9.0
+  - @pandacss/compiler-wasm@2.9.0
+  - @pandacss/config@2.9.0
+  - @pandacss/preset-base@2.9.0
+  - @pandacss/preset-panda@2.9.0
+
 ## 2.0.11
 
 ### Patch Changes
