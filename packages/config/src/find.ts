@@ -13,9 +13,7 @@ const configFiles = new Set([
 
 const isPandaConfig = (file: string) => configFiles.has(file)
 
-/** Walk up from `cwd` to the filesystem root, returning the first directory that
- *  holds a `panda.config.*` file. */
-function findUp(cwd: string): string | undefined {
+function findUp(cwd: string, searchParents: boolean): string | undefined {
   let dir = resolve(cwd)
 
   while (true) {
@@ -30,20 +28,20 @@ function findUp(cwd: string): string | undefined {
     if (match) return resolve(dir, match)
 
     const parent = dirname(dir)
-    if (parent === dir) return undefined
+    if (!searchParents || parent === dir) return undefined
     dir = parent
   }
 }
 
-/** Locate the user's `panda.config.{ts,js,…}`, walking up from `cwd`. */
-export function findConfig(options: { cwd: string; file?: string }): string {
-  const { cwd, file } = options
+/** Locate a Panda config. Set `searchParents` to false to check only `cwd`. */
+export function findConfig(options: { cwd: string; file?: string; searchParents?: boolean }): string {
+  const { cwd, file, searchParents = true } = options
 
   if (file) {
     return resolve(cwd, file)
   }
 
-  const configPath = findUp(cwd)
+  const configPath = findUp(cwd, searchParents)
 
   if (!configPath) {
     throw new PandaError(

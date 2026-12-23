@@ -45,8 +45,9 @@ export default [
 
 ## Oxlint setup
 
-Register the plugin in `.oxlintrc.json`. Oxlint has no `recommended` preset to import, so list every rule you want on,
-including the ones marked **default** below, oxlint won't turn them on for you:
+Register the plugin once in `.oxlintrc.json` or `oxlint.config.ts`. Oxlint's
+[JavaScript plugin support](https://oxc.rs/docs/guide/usage/linter/js-plugins) is in alpha. Enable each rule you want,
+including the ones marked **default** below.
 
 ```json filename=".oxlintrc.json"
 {
@@ -65,15 +66,27 @@ including the ones marked **default** below, oxlint won't turn them on for you:
 }
 ```
 
-The Panda config is auto-discovered from the working directory. Point it elsewhere with `PANDA_CONFIG_PATH`:
+For a single project, Panda searches the working directory and its parents for `panda.config.*`.
 
-```sh
-PANDA_CONFIG_PATH=./apps/web/panda.config.ts oxlint
+### Lint a workspace
+
+Run Oxlint from the workspace root. Panda checks the root and packages listed in `pnpm-workspace.yaml` or, if `packages`
+is unset, in `package.json` workspaces. Put each package's Panda config next to its `package.json`.
+
+For example, `apps/web/src/app.tsx` uses `apps/web/panda.config.ts` and `packages/ui/src/button.tsx` uses
+`packages/ui/panda.config.ts`. The closest configured package wins, even for files outside its `include` globs. A root
+config covers the remaining files. Without one, Panda rules skip them.
+
+Panda loads all discovered configs at startup, even if you lint one file. If the app uses a built design system
+manifest, run [`panda lib`](/docs/design-systems/monorepo-workflow) in the UI package first. Start the language server
+from the workspace root and restart it after changing configs, manifests, or workspace membership.
+
+To use one config for the whole run, set `PANDA_CONFIG_PATH`. Run from the directory your `include` globs are relative
+to.
+
+```bash
+PANDA_CONFIG_PATH=./panda.config.ts oxlint .
 ```
-
-Alpha: needs `oxlint` and `@oxlint/plugins`, and binds one Panda project per run, a monorepo with several
-`panda.config.ts` files needs a small local plugin per project (see the
-[package README](https://github.com/chakra-ui/panda/blob/v2/packages/eslint-plugin/README.md#oxlint)).
 
 ## Recommended and opt-in rules
 
