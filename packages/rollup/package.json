@@ -48,7 +48,7 @@
     }
   },
   "devDependencies": {
-    "rollup": "^4.0.0"
+    "rollup": "^5.0.0"
   },
   "engines": {
     "node": ">=22"

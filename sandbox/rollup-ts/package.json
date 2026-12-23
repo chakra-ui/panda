@@ -22,7 +22,7 @@
     "@rollup/plugin-node-resolve": "^16.0.0",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
-    "rollup": "^4.0.0",
+    "rollup": "^5.0.0",
     "rollup-plugin-esbuild": "^6.0.0",
     "typescript": "6.0.3",
     "rolldown": "latest"
