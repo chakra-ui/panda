@@ -94,6 +94,9 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+      - name: Run ESLint plugin tests
+        run: pnpm --filter @pandacss/eslint-plugin test
+
   codegen-tests:
     name: Codegen Tests
     needs: build-native
