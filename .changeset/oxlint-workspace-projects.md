@@ -1,5 +1,4 @@
 ---
-'@pandacss/config': minor
 '@pandacss/eslint-plugin': minor
 ---
 

@@ -585,19 +585,16 @@ entry initializes itself with top-level `await` and exports the same rule IDs as
 { "jsPlugins": ["@pandacss/eslint-plugin/oxlint"], "rules": { "@pandacss/no-invalid-nesting": "error" } }
 ```
 
-`PANDA_CONFIG_PATH` bypasses discovery and pins one project. Outside a workspace, `createPandaPlugin` keeps the usual
-upward search. At a workspace root, check only that directory and declared package directories. Read pnpm's `packages`
-first, then fall back to `package.json` workspaces. Match manifest paths, including negations, without parsing every
-package. Ignore directory symlinks and reject config links outside the workspace.
+`PANDA_CONFIG_PATH` bypasses discovery and pins one project. Otherwise, read pnpm's `packages` first, then fall back to
+`package.json` workspaces, and collect the packages with a config next to their `package.json`. If there are none, use
+`createPandaPlugin` with its usual upward search.
 
-Oxlint visitors are synchronous. Load up to four configs at a time before exporting the plugin. This executes every
-discovered config, even for a single file. Create one compiler for the shared rule metadata. For other projects, call
-`createProjectFromLoadedConfig` and `bindRules` on first use and replace the loaded config with the bound rules. This
-keeps single-file linting from building every compiler. The shared `Linter` caches inspections by compiler and path.
+Oxlint visitors are synchronous, so load every project, plus the optional root one, before exporting the plugin. A
+broken config or compiler fails the run once, at startup, even for a single file.
 
-Cache the closest configured ancestor of each physical directory. The root config is optional. Files without a project
-get empty visitors. Selecting by directory keeps `file-not-included` active outside the project's include globs. Restart
-the language server to reload configs, design system manifests, or workspace membership.
+Each file uses the project in its closest configured ancestor directory, after resolving symlinks. Files without a
+project get empty visitors. Selecting by directory keeps `file-not-included` active outside the project's include globs.
+Restart the language server to reload configs, design system manifests, or workspace membership.
 
 ## Rule Set
 

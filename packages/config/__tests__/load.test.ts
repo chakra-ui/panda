@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
-import { findConfig } from '../src/find'
 import { loadConfig } from '../src/load'
 import type { LoadConfigResult } from '../src/types'
 
@@ -60,17 +59,6 @@ async function loadConfigError(files: Record<string, string>) {
     return error
   }
 }
-
-test('findConfig searches parents by default and can stop at the package root', () => {
-  const root = writeTempProject({ 'panda.config.ts': 'export default {}', 'app/package.json': '{}' })
-  const cwd = join(root, 'app')
-  expect(findConfig({ cwd })).toBe(join(root, 'panda.config.ts'))
-  expect(() => findConfig({ cwd, searchParents: false })).toThrow(
-    expect.objectContaining({ code: 'ERR_PANDA_CONFIG_NOT_FOUND' }),
-  )
-  writeFileSync(join(cwd, 'panda.config.cjs'), 'module.exports = {}')
-  expect(findConfig({ cwd, searchParents: false })).toBe(join(cwd, 'panda.config.cjs'))
-})
 
 describe('loadConfig', () => {
   let dir: string

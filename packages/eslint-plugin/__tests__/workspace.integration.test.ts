@@ -87,12 +87,9 @@ test('uses the nearest configured package and falls back to the root', async () 
   expect(lint(plugin, 'src/a.tsx', 'web')).toEqual(['token'])
   expect(lint(plugin, 'apps/web-extra/src/a.tsx', 'web')).toEqual(['token'])
   expect(lint(plugin, '../outside.tsx', 'missing')).toEqual([])
-  expect(lint(plugin, '<input>', 'missing')).toEqual([])
-  expect(lint(plugin, '<stdin>', 'missing')).toEqual([])
-  expect(lint(plugin, '-', 'missing')).toEqual([])
-  expect(lint(plugin, 'untitled:app.tsx', 'missing')).toEqual([])
-  expect(lint(plugin, 'vscode-notebook-cell:/example.tsx', 'missing')).toEqual([])
-  expect(lint(plugin, '\0virtual.tsx', 'missing')).toEqual([])
+  expect(lint(plugin, '<stdin>', 'missing')).toEqual(['token'])
+  expect(lint(plugin, 'untitled:app.tsx', 'missing')).toEqual(['token'])
+  expect(lint(plugin, '\0virtual.tsx', 'missing')).toEqual(['token'])
 })
 
 test('keeps upward config discovery outside a workspace', async () => {
@@ -102,16 +99,6 @@ test('keeps upward config discovery outside a workspace', async () => {
   const plugin = await workspacePlugin(root)
   expect(lint(plugin, join(root, 'src/a.tsx'), 'parent')).toEqual([])
   expect(lint(plugin, join(root, 'src/a.tsx'), 'missing')).toEqual(['token'])
-})
-
-test('never loads a config above a workspace, even if no package has a config', async () => {
-  const { root, project, lint } = fixture()
-  writeFileSync(join(root, '../panda.config.ts'), "throw new Error('parent config')")
-  await expect(workspacePlugin(root)).rejects.toMatchObject({ code: 'ERR_PANDA_CONFIG_NOT_FOUND' })
-  project('apps/web', 'web', 'js')
-  const plugin = await workspacePlugin(root)
-  expect(lint(plugin, 'apps/web/src/a.tsx', 'missing')).toEqual(['token'])
-  expect(lint(plugin, 'scripts/task.ts', 'missing')).toEqual([])
 })
 
 test('respects pnpm exclusions over package.json and skips unrelated manifests', async () => {
@@ -126,28 +113,11 @@ test('respects pnpm exclusions over package.json and skips unrelated manifests',
   expect(lint(plugin, 'packages/excluded/src/a.tsx', 'missing')).toEqual([])
 })
 
-test('supports object workspaces and only loads configs inside the workspace', async () => {
-  const { root, project, lint } = fixture()
-  const packages = ['apps/*', '../outside/pkg', 'linked/*']
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: { packages } }))
-  writeFileSync(join(root, 'pnpm-workspace.yaml'), '# No pnpm packages')
-  project('apps/web', 'web')
-  project('../outside/pkg', 'outside')
-  writeFileSync(join(root, '../outside/pkg/panda.config.ts'), "throw new Error('outside config')")
-  symlinkSync(join(root, '../outside'), join(root, 'linked'), 'junction')
-  const plugin = await workspacePlugin(root)
-  expect(lint(plugin, 'apps/web/src/a.tsx', 'missing')).toEqual(['token'])
-  expect(lint(plugin, 'linked/pkg/src/a.tsx', 'missing')).toEqual([])
-
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['linked/*'] }))
-  await expect(workspacePlugin(root)).rejects.toMatchObject({ code: 'ERR_PANDA_CONFIG_NOT_FOUND' })
-})
-
 test('names the failing config and preserves the original message', async () => {
   const { root, project } = fixture()
   project('apps/web', 'web')
   writeFileSync(join(root, 'apps/web/panda.config.ts'), "throw new Error('broken workspace config')")
-  await expect(workspacePlugin(root)).rejects.toThrow(/apps[\\/]web[\\/]panda\.config\.ts.*broken workspace config/s)
+  await expect(workspacePlugin(root)).rejects.toThrow(/apps[\\/]web\. .*broken workspace config/s)
 })
 
 test('keeps single-project behavior when no packages have a config', async () => {
@@ -172,13 +142,6 @@ test('matches package exclusions without dropping separately included children',
   expect(lint(plugin, 'packages/two/nested/src/a.tsx', 'missing')).toEqual([])
 })
 
-test('does not cross an empty workspace boundary', async () => {
-  const { root } = fixture()
-  writeFileSync(join(root, '../panda.config.ts'), "throw new Error('parent config')")
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: [] }))
-  await expect(workspacePlugin(root)).rejects.toMatchObject({ code: 'ERR_PANDA_CONFIG_NOT_FOUND' })
-})
-
 test('resolves directory aliases before selecting a package and checking include globs', async () => {
   const { root, project, lint } = fixture()
   project('apps/web', 'web')
@@ -187,18 +150,6 @@ test('resolves directory aliases before selecting a package and checking include
   expect(lint(plugin, 'alias/src/a.tsx', 'missing')).toEqual(['token'])
   expect(lint(plugin, 'alias/src/a.tsx', 'web', 'file-not-included')).toEqual([])
 })
-
-test.skipIf(process.platform === 'win32')(
-  'rejects config links outside the workspace before executing them',
-  async () => {
-    const { root } = fixture()
-    mkdirSync(join(root, 'apps/web'), { recursive: true })
-    writeFileSync(join(root, 'apps/web/package.json'), '{}')
-    writeFileSync(join(root, '../outside.ts'), "throw new Error('outside config ran')")
-    symlinkSync(join(root, '../outside.ts'), join(root, 'apps/web/panda.config.ts'))
-    await expect(workspacePlugin(root)).rejects.toThrow(/panda\.config\.ts points outside the workspace/)
-  },
-)
 
 test('uses project-specific utilities for fixes and tokens for suggestions', async () => {
   const { root, project } = fixture()
@@ -231,4 +182,74 @@ test('uses project-specific utilities for fixes and tokens for suggestions', asy
     suggest[0].fix({ replaceTextRange })
     expect(replaceTextRange).toHaveBeenLastCalledWith(expect.any(Array), `'${name}'`)
   }
+})
+
+test('supports object workspaces, with an empty pnpm workspace file', async () => {
+  const { root, project, lint } = fixture()
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: { packages: ['apps/*'] } }))
+  writeFileSync(join(root, 'pnpm-workspace.yaml'), '# No pnpm packages')
+  project('apps/web', 'web')
+  const plugin = await workspacePlugin(root)
+  expect(lint(plugin, 'apps/web/src/a.tsx', 'web')).toEqual([])
+  expect(lint(plugin, 'apps/web/src/a.tsx', 'missing')).toEqual(['token'])
+})
+
+test.each([
+  ['pnpm settings without packages', 'pnpm-workspace.yaml', 'onlyBuiltDependencies:\n  - esbuild\n'],
+  ['object workspaces without packages', 'package.json', '{"workspaces":{"nohoist":["**/react-native"]}}'],
+  ['an empty workspace list', 'package.json', '{"workspaces":[]}'],
+  ['workspace packages without a config', 'package.json', '{"workspaces":["apps/*"]}'],
+])('falls back to upward config discovery for %s', async (_, file, content) => {
+  const { root, project, lint } = fixture()
+  writeFileSync(join(root, 'package.json'), '{}')
+  writeFileSync(join(root, file), content)
+  mkdirSync(join(root, 'apps/web'), { recursive: true })
+  writeFileSync(join(root, 'apps/web/package.json'), '{}')
+  project('..', 'parent')
+  const plugin = await workspacePlugin(root)
+  expect(lint(plugin, join(root, 'src/a.tsx'), 'parent')).toEqual([])
+  expect(lint(plugin, join(root, 'src/a.tsx'), 'missing')).toEqual(['token'])
+})
+
+test.each(['/packages/*', './packages/*', 'packages/*/'])('matches packages declared as %s', async (pattern) => {
+  const { root, project, lint } = fixture()
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: [pattern, '!/packages/excluded'] }))
+  project('.', 'root')
+  project('packages/ui', 'ui')
+  project('packages/excluded', 'excluded')
+  const plugin = await workspacePlugin(root)
+  expect(lint(plugin, 'packages/ui/src/a.tsx', 'ui')).toEqual([])
+  expect(lint(plugin, 'packages/ui/src/a.tsx', 'root')).toEqual(['token'])
+  expect(lint(plugin, 'packages/excluded/src/a.tsx', 'root')).toEqual([])
+})
+
+test('fails at startup when a later project cannot create its compiler', async () => {
+  const { root, project } = fixture()
+  project('apps/web', 'web')
+  project('packages/ui', 'ui')
+  writeFileSync(join(root, 'packages/ui/panda.config.ts'), 'export default { conditions: { broken: 1 } }')
+  await expect(workspacePlugin(root)).rejects.toThrow(/packages[\\/]ui\. /)
+})
+
+test('lints a file in a new directory of a workspace opened through a symlink', async () => {
+  const { root, project, lint } = fixture()
+  project('apps/web', 'web')
+  const link = join(root, '../link')
+  symlinkSync(root, link, 'junction')
+  const plugin = await workspacePlugin(link)
+  const file = join(link, 'apps/web/src/new/a.tsx')
+  expect(lint(plugin, file, 'missing')).toEqual(['token'])
+  mkdirSync(join(root, 'apps/web/src/new'))
+  expect(lint(plugin, file, 'missing')).toEqual(['token'])
+})
+
+test.skipIf(process.platform === 'win32')('loads a symlinked config', async () => {
+  const { root, project, lint } = fixture()
+  project('shared', 'shared')
+  mkdirSync(join(root, 'apps/web'), { recursive: true })
+  writeFileSync(join(root, 'apps/web/package.json'), '{}')
+  symlinkSync(join(root, 'shared/panda.config.ts'), join(root, 'apps/web/panda.config.ts'))
+  const plugin = await workspacePlugin(root)
+  expect(lint(plugin, 'apps/web/src/a.tsx', 'shared')).toEqual([])
+  expect(lint(plugin, 'apps/web/src/a.tsx', 'missing')).toEqual(['token'])
 })

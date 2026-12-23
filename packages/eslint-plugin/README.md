@@ -115,7 +115,7 @@ packages:
 ```
 
 For each Panda project, put its config next to `package.json`. Panda recognizes `panda.config.ts`, `.js`, `.mts`,
-`.mjs`, `.cts`, and `.cjs`. Discovery stays inside the workspace and skips symlinked package directories.
+`.mjs`, `.cts`, and `.cjs`. If no package has its own config, Panda uses the single-project lookup above.
 
 - `apps/web/src/app.tsx` uses `apps/web/panda.config.ts`.
 - `packages/ui/src/button.tsx` uses `packages/ui/panda.config.ts`.
