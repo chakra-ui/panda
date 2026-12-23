@@ -1,4 +1,11 @@
-import type { FileInspectionResult, SourceRange, Span, StyleValueSpanRef, TokenRefSite } from '@pandacss/compiler'
+import type {
+  FileInspectionResult,
+  SourceRange,
+  Span,
+  StyleEntryRef,
+  StyleValueSpanRef,
+  TokenRefSite,
+} from '@pandacss/compiler'
 import type { LintRuleContextLike } from '../core'
 
 export interface RuleTextEdit {
@@ -166,4 +173,23 @@ export function findTokenCall(
   const text = unwrapExpressionContainer(source.slice(leaf.span))
   if (!CALL_EXPRESSION.test(text)) return
   return tokenRefs.find((ref) => within(ref.span, leaf.span) && source.slice(ref.span) === text)
+}
+
+export function stringLiteral(text: string): { quote: string; body: string } | undefined {
+  const quote = text[0]
+  if ((quote === "'" || quote === '"' || quote === '`') && text.length > 1 && text.endsWith(quote)) {
+    return { quote, body: text.slice(1, -1) }
+  }
+}
+
+export function replacementText(
+  source: SourceIndex,
+  entry: StyleEntryRef,
+  leaf: StyleValueSpanRef,
+  value: string,
+): string {
+  const text = source.slice(leaf.span)
+  const literal = stringLiteral(text)
+  if (literal) return `${literal.quote}${value}${literal.quote}`
+  return entry.syntax === 'jsx-prop' && text.startsWith('{') ? `"${value}"` : `'${value}'`
 }

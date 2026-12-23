@@ -8,6 +8,8 @@ import {
   createSourceIndex,
   findTokenCall,
   getSourceText,
+  replacementText,
+  stringLiteral,
   unwrapExpressionContainer,
   within,
 } from './shared'
@@ -20,13 +22,6 @@ export interface NoUnsafeTokenFnUsageRuleOptions {
 }
 
 const TOKEN_REFERENCE = /^(?:token\(\s*([^,()\s]+)\s*\)|\{\s*([^{}\s]+)\s*\})$/
-
-function stringLiteral(text: string): { quote: string; body: string } | undefined {
-  const quote = text[0]
-  if ((quote === "'" || quote === '"' || quote === '`') && text.length > 1 && text.endsWith(quote)) {
-    return { quote, body: text.slice(1, -1) }
-  }
-}
 
 function referencePath(value: string): string | undefined {
   let text = value.trim()
@@ -72,13 +67,6 @@ function analyze(
     replacement: sameCss ? name : reference,
     autofix: false,
   }
-}
-
-function replacementText(source: SourceIndex, entry: StyleEntryRef, leaf: StyleValueSpanRef, value: string): string {
-  const text = source.slice(leaf.span)
-  const literal = stringLiteral(text)
-  if (literal) return `${literal.quote}${value}${literal.quote}`
-  return entry.syntax === 'jsx-prop' && text.startsWith('{') ? `"${value}"` : `'${value}'`
 }
 
 function report(
