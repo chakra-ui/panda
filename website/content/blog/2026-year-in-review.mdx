@@ -18,13 +18,13 @@ type: article
 
 Hey everyone 👋
 
-This year we took Panda apart and put it back together in Rust. You kept writing the same `css()`, the same recipes and
-the same tokens, and Panda got a lot faster underneath them. Along the way, more of you started using Panda and more of
-you started building it with us.
+2026 was the year we took Panda apart and put it back together in Rust, so we wanted to end it by looking back at what
+we shipped and sharing where we're going next. Thank you to everyone who used Panda this year, and to everyone who
+opened an issue or sent us a fix along the way.
 
-Grab a warm drink 🍵 Here's how 2026 went.
+Grab a warm drink 🍵 Here's how it went.
 
-## 2026 in Panda
+## The year in numbers
 
 <StatGrid
   items={[
@@ -37,8 +37,8 @@ Grab a warm drink 🍵 Here's how 2026 went.
   ]}
 />
 
-Downloads are up from 6.5M in 2025. We also put out 29 releases across 1.x and 2.x, plus 21 betas on the way to 2.0, and
-crossed 6.2k stars on GitHub.
+In January, `@pandacss/dev` was downloaded around 100K times a week, and by December that had grown to almost a million.
+Most of that climb came after 2.0.
 
 <Image
   src="/blog/2026-year-in-review/dev-weekly-downloads.webp"
@@ -47,23 +47,21 @@ crossed 6.2k stars on GitHub.
   height={1025}
 />
 
-Weekly downloads went from around 100K in January to almost a million in December. Most of that climb came after 2.0.
+Over the whole year that's 21M downloads, up from 6.5M in 2025. We also put out 29 releases across 1.x and 2.x, plus 21
+betas on the way to 2.0, and crossed 6.2k stars on GitHub.
 
 ## Before 2.0
 
-Panda 1.0 came out last year, so 2026 started on 1.x. While the new engine took shape on a separate branch, 1.x kept
-getting better.
+Panda 1.0 came out last year, so we started 2026 on 1.x and kept improving it while the new engine took shape on a
+separate branch.
 
-Panda got an **[MCP server](/docs/get-started/mcp-server)**, so coding agents can look up your tokens, recipes and
-patterns instead of guessing them. Conditions learned a declarative object syntax for rules that need more than one
-block. And first-time contributors kept 1.x in good shape: [@adbutterfield](https://github.com/adbutterfield) fixed
-pseudo-element ordering ([#3485](https://github.com/chakra-ui/panda/pull/3485)), and
-[@jossmac](https://github.com/jossmac) and [@YutaUra](https://github.com/YutaUra) fixed generated types
-([#3458](https://github.com/chakra-ui/panda/pull/3458), [#3535](https://github.com/chakra-ui/panda/pull/3535)).
+If you write Panda with an AI assistant, the **[MCP server](/docs/get-started/mcp-server)** we added lets it look up
+your tokens, recipes and patterns instead of guessing them. Conditions also learned an object syntax, for rules that
+need more than one block.
 
 1.x got 17 releases this year, and it still gets fixes.
 
-## 2.0: a new engine, same code
+## Panda 2.0
 
 Panda used to read your code through the TypeScript compiler, and every file you added made that slower. So we rewrote
 the engine in Rust, on top of [Oxc](https://oxc.rs). [Sage](https://github.com/segunadebayo) led the rewrite, and the
@@ -76,19 +74,17 @@ whole team held to one rule: if your code worked on 1.x, it should work on 2.0.
   height={900}
 />
 
-**[Panda 2.0](/blog/panda-css-v2)** shipped in September.
+**[Panda 2.0](/blog/panda-css-v2)** shipped in September, and you keep writing the same `css()`, the same recipes and
+the same tokens. If you generate a lot of CSS up front, `staticCss` builds are about 85 times faster, and your editor
+has less to do too, because the generated types need about 99% fewer TypeScript instantiations.
 
-- `staticCss` builds are **about 85 times faster**, and generated types need **about 99% fewer** TypeScript
-  instantiations
-- The engine also runs in the browser through WebAssembly, so the playground and StackBlitz use it too
-- Panda has its own plugins for webpack, Rollup, Rolldown and Bun, next to Vite and PostCSS
-- The new [ESLint plugin](/docs/get-started/linting) flags hardcoded values that should be tokens and nesting that won't
-  work, and it runs under oxlint too
-- New CSS APIs: [view transitions](/blog/panda-css-v2#view-transitions), ordered fallbacks with `firstThatWorks()`,
-  local keyframes, and a [typography preset](/blog/typography-preset) for HTML you don't control
-- With [source transforms](/docs/styling/source-transforms), your bundler turns static styles into plain class names,
-  and the styling runtime leaves your bundle. [Zero runtime, all the way down](/blog/zero-runtime-all-the-way-down)
-  explains how
+The engine also runs in the browser through WebAssembly, so the playground and StackBlitz use the same one you do. And
+wherever you build, there's a good chance we have a plugin for it: webpack, Rollup, Rolldown and Bun joined Vite and
+PostCSS.
+
+With **[source transforms](/docs/styling/source-transforms)**, your bundler turns static styles into plain class names,
+so the styling runtime leaves your bundle. We wrote about how that works in
+[Zero runtime, all the way down](/blog/zero-runtime-all-the-way-down).
 
 <Image
   src="/blog/2026-year-in-review/compiler-downloads.webp"
@@ -97,7 +93,9 @@ whole team held to one rule: if your code worked on 1.x, it should work on 2.0.
   height={1025}
 />
 
-`@pandacss/compiler` is the package with the new engine inside. It has been downloaded **3.1M** times since launch.
+`@pandacss/compiler` is the package with the new engine inside, and it has been downloaded 3.1M times since launch.
+
+## Sharing your design system
 
 2.0 also brought **design systems you can publish**, which I built on the new engine
 ([#3604](https://github.com/chakra-ui/panda/pull/3604), [#3627](https://github.com/chakra-ui/panda/pull/3627),
@@ -107,9 +105,9 @@ install it get your tokens, recipes and types, plus only the CSS they use. The
 
 ## A new home for the docs
 
-The docs got rebuilt alongside 2.0. They're grouped into tabs for getting started, styling, recipes, theming and design
-systems, search is faster, and every page has a Copy Page button for your AI tools. A version switcher keeps the 1.x
-docs a click away.
+We rebuilt the docs alongside 2.0, so it's easier to find what you came for. They're grouped into tabs for getting
+started, styling, recipes, theming and design systems, search is faster, and every page has a Copy Page button for your
+AI tools. If you're still on 1.x, a version switcher keeps those docs a click away.
 
 <Image
   src="/blog/2026-year-in-review/docs.webp"
@@ -118,91 +116,81 @@ docs a click away.
   height={800}
 />
 
-## Getting 2.0 ready for real projects
-
-A rewrite gets tested hardest by the people who use it, and a lot of the hardening came from outside the core team.
-
-- [@castrog](https://github.com/castrog) spent the weeks before launch on watch mode and the bundler plugins, so files
-  added, deleted and renamed while Panda is running are picked up. That's 15 pull requests, including a bundleable
-  `define` entry point ([#3811](https://github.com/chakra-ui/panda/pull/3811))
-- [@leegunwoo98](https://github.com/leegunwoo98) fixed selector order and kept the watcher alive on macOS
-  ([#3609](https://github.com/chakra-ui/panda/pull/3609), [#3644](https://github.com/chakra-ui/panda/pull/3644))
-- [@aleclarson](https://github.com/aleclarson) and [@y0ngha](https://github.com/y0ngha) cut work out of every watch
-  refresh ([#4079](https://github.com/chakra-ui/panda/pull/4079), [#4038](https://github.com/chakra-ui/panda/pull/4038))
-
 ## After 2.0
 
-Eight minor releases followed before the year ran out.
+We didn't slow down after the launch, and eight minor releases followed before the year ran out.
 
-- **Full Astro support.** Panda now reads `.astro` files the way Astro does. We checked it against Astro's own parser on
-  3,772 real `.astro` files, and it matched every one. Styles inside expressions and client `<script>` blocks get
-  extracted too
-- **More lint rules.** `no-dynamic-styling` catches styles Panda can't read at build time, and `sort-properties` keeps
-  style objects in one order
-- **Rspack.** [@mogelbrod](https://github.com/mogelbrod) got Rspack working with source transforms and made compiled
-  recipes faster ([#4012](https://github.com/chakra-ui/panda/pull/4012),
-  [#4015](https://github.com/chakra-ui/panda/pull/4015))
-- **Solid 2.** We brought in Solid 2 support 🥳
-- **Agent skills.** [Agent skills](/docs/get-started/agent-skills) now ship inside `@pandacss/dev`, so your AI tools
-  write Panda the way the docs do. [Esther](https://github.com/estheragbaje) wrote up
-  [how to get coding agents to follow your design system](/blog/ai-agents-follow-your-design-system)
-- **MDX.** Styles in `.mdx` files get extracted like any other source file
+**Full Astro support** means Panda now reads `.astro` files the way Astro does, so styles inside expressions and client
+`<script>` blocks get extracted too. We checked it against Astro's own parser on 3,772 real `.astro` files, and it
+matched every one.
 
-Plenty of smaller fixes landed too, from Windows paths to generated types to the docs. Thank you to
-[@haswalt](https://github.com/haswalt), [@kurkle](https://github.com/kurkle), [@vrimar](https://github.com/vrimar),
-[@iseraph-dev](https://github.com/iseraph-dev), [@sangwook-dev](https://github.com/sangwook-dev),
-[@ansible-starlight-space](https://github.com/ansible-starlight-space),
-[@TychosDrunkElk](https://github.com/TychosDrunkElk), [@haimingZZ](https://github.com/haimingZZ),
-[@chromeheartz](https://github.com/chromeheartz) and [@ngocanhnckh](https://github.com/ngocanhnckh).
+The **[ESLint plugin](/docs/get-started/linting)** kept growing. It already flagged hardcoded values that should be
+tokens and nesting that won't work, and it now catches styles Panda can't read at build time and keeps your style
+objects in one order. It runs under oxlint too.
 
-## What you said
+We also started shipping **[agent skills](/docs/get-started/agent-skills)** inside `@pandacss/dev`, so your AI tools
+write Panda the way the docs do. [Esther](https://github.com/estheragbaje) wrote about
+[how to get coding agents to follow your design system](/blog/ai-agents-follow-your-design-system).
 
-Didi Medina gave a talk at ReactNext '26 on
-[building a typesafe styling toolchain with Panda CSS](https://www.youtube.com/watch?v=S3D6m17Xf0o).
+## Smaller wins
 
-[Built with Panda](/showcase) got a refresh too. It now shows 19 sites, 12 of them added this year. Built something with
-Panda? Send it our way and we'll add it.
+- **Solid 2:** we brought in Solid 2 support 🥳
+- **MDX:** styles in `.mdx` files get extracted like any other source file
+- **New CSS APIs:** [view transitions](/blog/panda-css-v2#view-transitions), ordered fallbacks with `firstThatWorks()`
+  and local keyframes
+- **Typography:** a [typography preset](/blog/typography-preset) for HTML you don't control
+- **Showcase:** [Built with Panda](/showcase) got a refresh and now shows 19 sites, 12 of them added this year. If
+  you've built something with Panda, we'd love to add it too
 
-## Thank you, sponsors
+## What's next
 
-Every sponsor and backer on [Open Collective](https://opencollective.com/chakra-ui) helps keep Panda free to use. Thank
-you 🐼 If Panda is part of how your team ships, that's the best way to give back.
-
-## Still on our list
-
-The same handful of us work on Panda, Chakra UI, Ark UI and Zag.js, so we pick our battles. For 2027, the ones we care
-about most:
+The same handful of us work on Panda, Chakra UI, Ark UI and Zag.js, so we pick our battles. The big rebuild is behind
+us, and next year is about the small things you run into every day:
 
 - **A smoother move to 2.0** for projects still on 1.x. The [upgrade guide](/docs/get-started/upgrading-to-v2) is the
   place to start today
 - **Errors that tell you what to do** when Panda can't read a style
 - **Smaller CSS** from the new engine
 
-## Where Panda goes next
+Panda is also becoming the styling engine under Chakra UI. Chakra v4 moves its styling onto Panda v2, so styles are
+generated at build time and components can render as Server Components. You can follow along and share feedback in the
+[v4 discussion on GitHub](https://github.com/chakra-ui/chakra-ui/discussions/10959).
 
 If you're new around here, Sage wrote about
 [how Panda started](https://adebayosegun.com/blog/panda-css-the-origin-story), the
 [road to 1.0](https://adebayosegun.com/blog/panda-v1-roadmap), and
-[how Panda fits with Chakra and Ark](https://adebayosegun.com/blog/chakra-panda-and-ark-whats-the-plan).
-
-If you're also curious about how Panda works under the hood, I've been writing about it in
+[how Panda fits with Chakra and Ark](https://adebayosegun.com/blog/chakra-panda-and-ark-whats-the-plan). And if you're
+curious about how Panda works under the hood, I've been writing about it in
 [Panda internals](https://lope.adebesin.com/blog/series/panda-internals).
 
-Panda is also becoming the styling engine under Chakra UI.
-[Chakra v4 moves Chakra's styling onto Panda v2, so styles are generated at build time and components can render as Server Components](https://github.com/chakra-ui/chakra-ui/discussions/10959).
+## Thank you
 
-The big rebuild is behind us. Next year is about the small things you run into every day. If something's on your list,
-open a thread in [GitHub Discussions](https://github.com/chakra-ui/panda/discussions).
+Panda is maintained by a small team, so a year like this only happens because of the people who contribute.
 
-## Come build with us
+A rewrite gets tested hardest by the people who use it. [@castrog](https://github.com/castrog) spent the weeks before
+launch on watch mode and the bundler plugins, across 15 pull requests, so Panda picks up files you add, delete or rename
+while it's running. [@leegunwoo98](https://github.com/leegunwoo98) fixed selector order and kept the watcher alive on
+macOS, [@aleclarson](https://github.com/aleclarson) and [@y0ngha](https://github.com/y0ngha) cut work out of every watch
+refresh, and [@mogelbrod](https://github.com/mogelbrod) got Rspack working with source transforms and made compiled
+recipes faster.
 
-The [contributing guide](https://github.com/chakra-ui/panda/blob/v2/CONTRIBUTING.md) has everything you need to send
-your first pull request. Plenty of people did that for the first time this year. Next year could be you.
+Thank you also to [@adbutterfield](https://github.com/adbutterfield), [@jossmac](https://github.com/jossmac),
+[@YutaUra](https://github.com/YutaUra), [@haswalt](https://github.com/haswalt), [@kurkle](https://github.com/kurkle),
+[@vrimar](https://github.com/vrimar), [@iseraph-dev](https://github.com/iseraph-dev),
+[@sangwook-dev](https://github.com/sangwook-dev),
+[@ansible-starlight-space](https://github.com/ansible-starlight-space),
+[@TychosDrunkElk](https://github.com/TychosDrunkElk), [@haimingZZ](https://github.com/haimingZZ),
+[@chromeheartz](https://github.com/chromeheartz), [@ngocanhnckh](https://github.com/ngocanhnckh) and everyone else who
+sent a pull request this year, to Didi Medina for the ReactNext '26 talk on
+[building a typesafe styling toolchain with Panda CSS](https://www.youtube.com/watch?v=S3D6m17Xf0o), and to the sponsors
+who keep Panda free and open source 🐼
 
-You'll find us on [Discord](https://discord.gg/VQrkpsgSx7), [X](https://x.com/panda__css) and
-[LinkedIn](https://www.linkedin.com/company/chakra-inc).
+If you'd like to join them, our [contributing guide](https://github.com/chakra-ui/panda/blob/v2/CONTRIBUTING.md) is the
+best place to start, and you can also support the project on [Open Collective](https://opencollective.com/chakra-ui). If
+something's on your list for next year, open a thread in
+[GitHub Discussions](https://github.com/chakra-ui/panda/discussions).
 
-Happy holidays, and Merry Christmas to everyone celebrating 🎄 Catch you in 2027 🐼
+Happy holidays, and Merry Christmas to everyone celebrating 🎄 See you in 2027!
 
 <Image
   src="/blog/2026-year-in-review/thanks.webp"
