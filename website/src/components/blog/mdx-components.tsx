@@ -9,6 +9,7 @@ import { css, cx } from '@/styled-system/css'
 import { Box, Flex } from '@/styled-system/jsx'
 import type { MDXComponents } from 'mdx/types'
 import * as React from 'react'
+import { StatGrid } from './stat-grid'
 
 const EXTERNAL_HREF = /^https?:\/\//
 
@@ -36,6 +37,19 @@ const notProse = <P extends object>(Component: React.ComponentType<P>) => {
   return Wrapped
 }
 
+function BlogImage(props: React.ComponentProps<'img'>) {
+  const sized = props.width != null && props.height != null
+  return (
+    <img
+      alt=""
+      loading={sized ? 'lazy' : undefined}
+      decoding="async"
+      {...props}
+      className={css({ rounded: 'md', maxW: 'full', h: 'auto' })}
+    />
+  )
+}
+
 /**
  * Blog posts are rendered by the `prose` recipe from `@pandacss/preset-typography`.
  * Only components that need to be components stay here; every plain element is
@@ -47,9 +61,8 @@ export const blogMdxComponents: MDXComponents = {
 
   a: BlogLink,
   pre: Pre,
-  img: (props: React.ComponentProps<'img'>) => (
-    <img alt="" {...props} className={css({ rounded: 'md' })} />
-  ),
+  img: BlogImage,
+  Image: BlogImage,
 
   'code-block': notProse(CodeBlock),
   Callout: notProse(Callout),
@@ -59,6 +72,7 @@ export const blogMdxComponents: MDXComponents = {
   Details: notProse(Details),
   details: notProse(Details),
   Faq: notProse(Faq),
+  StatGrid: notProse(StatGrid),
   Steps: notProse(Steps),
   Tabs: notProse(Tabs),
   Tab,
