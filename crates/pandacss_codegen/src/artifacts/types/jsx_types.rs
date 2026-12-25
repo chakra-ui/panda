@@ -170,6 +170,7 @@ export type __COMPONENT__Props<T extends ElementType, P extends AnyProps = {}> =
 export interface __COMPONENT__<T extends ElementType, P extends AnyProps = {}> {
   (props: __COMPONENT__Props<T, P>): JSX.Element
   displayName?: string | undefined
+  __styled?: true | undefined
 }
 
 interface RuntimeRecipeFn {
@@ -193,8 +194,10 @@ export type WithForwardedProps<S, T extends ElementType, F extends string> = [Fo
 
 export type JsxRecipeProps<T extends ElementType, P extends AnyProps> = JsxHTMLProps<BaseComponentProps<T>, Assign<JsxStyleProps, P>>
 
-export type JsxElement<T extends ElementType, P extends AnyProps> = T extends __COMPONENT__<infer A, infer B>
-  ? __COMPONENT__<A, Assign<B, P>>
+export type JsxElement<T extends ElementType, P extends AnyProps> = '__styled' extends keyof T
+  ? T extends __COMPONENT__<infer A, infer B>
+    ? __COMPONENT__<A, Assign<B, P>>
+    : __COMPONENT__<T, P>
   : __COMPONENT__<T, P>
 
 export interface JsxFactory {
@@ -287,7 +290,9 @@ export interface AsProps {
 
 export interface __COMPONENT__<T extends ElementType, P extends AnyProps = {}> extends FunctionalComponent<
   JsxHTMLProps<ComponentProps<T> & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>
-> {}
+> {
+  __styled?: true | undefined
+}
 
 interface RuntimeRecipeFn {
   __type: any
@@ -310,8 +315,10 @@ export type WithForwardedProps<S, T extends ElementType, F extends string> = [Fo
 
 export type JsxRecipeProps<T extends ElementType, P extends AnyProps> = JsxHTMLProps<ComponentProps<T> & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>
 
-export type JsxElement<T extends ElementType, P extends AnyProps> = T extends __COMPONENT__<infer A, infer B>
-  ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+export type JsxElement<T extends ElementType, P extends AnyProps> = '__styled' extends keyof T
+  ? T extends __COMPONENT__<infer A, infer B>
+    ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+    : __COMPONENT__<T, P>
   : __COMPONENT__<T, P>
 
 export interface JsxFactory {
@@ -365,6 +372,7 @@ export interface AsProps {{
 export interface __COMPONENT__<T extends ElementType, P extends AnyProps = {{}}> {{
   (props: JsxHTMLProps<{component_props} & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>): {element_return}
   displayName?: string
+  __styled?: true | undefined
 }}
 
 interface RuntimeRecipeFn {{
@@ -388,8 +396,10 @@ export type WithForwardedProps<S, T extends ElementType, F extends string> = [Fo
 
 export type JsxRecipeProps<T extends ElementType, P extends AnyProps> = JsxHTMLProps<{component_props} & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>
 
-export type JsxElement<T extends ElementType, P extends AnyProps> = T extends __COMPONENT__<infer A, infer B>
-  ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+export type JsxElement<T extends ElementType, P extends AnyProps> = '__styled' extends keyof T
+  ? T extends __COMPONENT__<infer A, infer B>
+    ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+    : __COMPONENT__<T, P>
   : __COMPONENT__<T, P>
 
 export interface JsxFactory {{
