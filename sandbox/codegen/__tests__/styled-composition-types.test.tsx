@@ -1,7 +1,9 @@
 import type { ComponentProps, FC } from 'react'
 import { describe, expectTypeOf, test } from 'vitest'
 import { cva } from '../styled-system/css'
-import { styled, type StyledVariantProps } from '../styled-system/jsx'
+import { styled, type StyledComponent, type StyledVariantProps } from '../styled-system/jsx'
+import { cva as libCva } from '../styled-system-format-names/css'
+import { styled as libStyled } from '../styled-system-format-names/jsx'
 
 const tone = cva({ variants: { tone: { info: {}, danger: {} } } })
 const size = cva({ variants: { size: { sm: {}, lg: {} } } })
@@ -21,6 +23,23 @@ describe('styled(Component, recipe) types', () => {
     const _Styled = styled(Object.assign(Base, { Icon: 'svg' }), size)
 
     expectTypeOf<StyledVariantProps<typeof _Styled>['tone']>().toEqualTypeOf<'info' | 'danger' | undefined>()
+  })
+
+  test('a styled component from another styled-system keeps its props and variants', () => {
+    const Lib = libStyled('button', libCva({ variants: { tone: { info: {}, danger: {} } } }))
+    const _Styled = styled(Lib, size)
+
+    expectTypeOf<keyof StyledVariantProps<typeof _Styled>>().toEqualTypeOf<'tone' | 'size'>()
+    expectTypeOf<ComponentProps<typeof _Styled>['tone']>().toEqualTypeOf<'info' | 'danger' | undefined>()
+    expectTypeOf<ComponentProps<typeof _Styled>['type']>().toEqualTypeOf<ComponentProps<'button'>['type']>()
+  })
+
+  test('a re-wrapped styled component is assignable to a written-out type', () => {
+    const _Rewrapped = styled(Base)
+
+    expectTypeOf<typeof _Rewrapped>().toExtend<StyledComponent<'button', { tone?: 'info' | 'danger' | undefined }>>()
+    expectTypeOf<typeof _Rewrapped>().toExtend<StyledComponent<any, any>>()
+    expectTypeOf<StyledComponent<'a'>>().not.toExtend<StyledComponent<'button'>>()
   })
 
   test('a function component that accepts style props adds only the new variants', () => {

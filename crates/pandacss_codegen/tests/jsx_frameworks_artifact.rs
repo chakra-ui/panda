@@ -318,7 +318,8 @@ fn emits_object_jsx_factory_for_non_react_frameworks() {
         assert!(code.contains("__getCompoundVariantClasses__"));
         assert!(jsx.contains(type_marker), "{framework} type import missing");
         assert!(jsx.contains("export type Panda = JsxFactory & JsxElements"));
-        assert!(jsx.contains("  __styled?: true | undefined\n}"));
+        assert!(jsx.contains("  __styled?: PandaComponentArgs<T, P> | undefined\n}"));
+        assert!(!jsx.contains("T extends PandaComponent<infer A, infer B>"));
         assert!(jsx.contains("= '__styled' extends keyof T\n"));
     }
 }
