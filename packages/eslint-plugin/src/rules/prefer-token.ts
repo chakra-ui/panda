@@ -6,6 +6,7 @@ import {
   createSourceIndex,
   findTokenCall,
   getSourceText,
+  replacementText,
   toEslintLoc,
 } from './shared'
 
@@ -92,7 +93,7 @@ export function reportTokenViolations(
       const range: [number, number] = [source.index(leaf.span.start), source.index(leaf.span.end)]
       descriptor.suggest = suggestions.map((s) => ({
         desc: `Use the token "${s.token}"`,
-        fix: (fixer) => fixer.replaceTextRange(range, `'${s.token}'`),
+        fix: (fixer) => fixer.replaceTextRange(range, replacementText(source, entry, leaf, s.token)),
       }))
     }
 

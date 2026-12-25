@@ -129,6 +129,39 @@ ruleTester.run('prefer-token', {
         },
       ],
     },
+    // The quick-fix keeps the quote style of the literal it replaces.
+    {
+      filename: 'app.tsx',
+      code: withCss('css({ color: "#f00" })'),
+      errors: [
+        {
+          message: 'Hardcoded colors value "#f00". Matching tokens: fg.error, red.500.',
+          suggestions: [
+            { desc: 'Use the token "fg.error"', output: withCss('css({ color: "fg.error" })') },
+            { desc: 'Use the token "red.500"', output: withCss('css({ color: "red.500" })') },
+          ],
+        },
+      ],
+    },
+    {
+      filename: 'app.tsx',
+      code: `import { styled } from '@panda/jsx'\nconst x = <styled.div color={"#f00"} />`,
+      errors: [
+        {
+          message: 'Hardcoded colors value "#f00". Matching tokens: fg.error, red.500.',
+          suggestions: [
+            {
+              desc: 'Use the token "fg.error"',
+              output: `import { styled } from '@panda/jsx'\nconst x = <styled.div color="fg.error" />`,
+            },
+            {
+              desc: 'Use the token "red.500"',
+              output: `import { styled } from '@panda/jsx'\nconst x = <styled.div color="red.500" />`,
+            },
+          ],
+        },
+      ],
+    },
     // Dimension normalization (16px → 1rem → spacing.4) + a single quick-fix.
     {
       filename: 'app.tsx',

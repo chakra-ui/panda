@@ -678,6 +678,12 @@ importers:
       '@pandacss/config':
         specifier: workspace:*
         version: link:../config
+      tinyglobby:
+        specifier: 0.2.17
+        version: 0.2.17
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
     devDependencies:
       '@typescript-eslint/parser':
         specifier: 8.69.0
