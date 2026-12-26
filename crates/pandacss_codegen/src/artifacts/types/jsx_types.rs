@@ -82,7 +82,7 @@ fn object_literal_module(
                 ],
                 "./system",
             ))
-            .with_item(type_raw(solid_v2_jsx_type_code(
+            .with_item(type_raw(solid_jsx_type_code(
                 component_name,
                 upper_name,
                 html_props_name,
@@ -167,9 +167,14 @@ export type __COMPONENT__Props<T extends ElementType, P extends AnyProps = {}> =
   Assign<JsxStyleProps, P>
 >
 
+export interface __COMPONENT__Args<T, P> {
+  args?: { of: [T, P] } | { of: any } | undefined
+}
+
 export interface __COMPONENT__<T extends ElementType, P extends AnyProps = {}> {
   (props: __COMPONENT__Props<T, P>): JSX.Element
   displayName?: string | undefined
+  __styled?: __COMPONENT__Args<T, P> | undefined
 }
 
 interface RuntimeRecipeFn {
@@ -184,7 +189,7 @@ export interface JsxFactoryOptions<TProps extends AnyProps, F extends string = s
 }
 
 // Filters the few forwarded keys; a nested conditional here hits TS2590 on components with many props.
-type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<Extract<F, keyof JsxStyleProps>, keyof ComponentProps<T>>
+type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>
 
 /** Props `S`, with each forwarded prop that shares a style prop's name typed from the component. */
 export type WithForwardedProps<S, T extends ElementType, F extends string> = [ForwardedStyleKeys<T, F>] extends [never]
@@ -193,8 +198,10 @@ export type WithForwardedProps<S, T extends ElementType, F extends string> = [Fo
 
 export type JsxRecipeProps<T extends ElementType, P extends AnyProps> = JsxHTMLProps<BaseComponentProps<T>, Assign<JsxStyleProps, P>>
 
-export type JsxElement<T extends ElementType, P extends AnyProps> = T extends __COMPONENT__<infer A, infer B>
-  ? __COMPONENT__<A, Assign<B, P>>
+export type JsxElement<T extends ElementType, P extends AnyProps> = '__styled' extends keyof T
+  ? T extends { __styled?: __COMPONENT__Args<infer A extends ElementType, infer B extends AnyProps> | undefined }
+    ? __COMPONENT__<A, Assign<B, P>>
+    : __COMPONENT__<T, P>
   : __COMPONENT__<T, P>
 
 export interface JsxFactory {
@@ -211,7 +218,13 @@ export type __UPPER__ = JsxFactory & JsxElements
 
 export type __HTML_PROPS__<T extends ElementType> = JsxHTMLProps<BaseComponentProps<T>, JsxStyleProps>
 
-export type StyledVariantProps<T extends __COMPONENT__<any, any>> = T extends __COMPONENT__<any, infer Props> ? Props : never"#
+export type StyledVariantProps<T extends ElementType> = '__styled' extends keyof T
+  ? T extends { __styled?: __COMPONENT__Args<any, infer Props> | undefined }
+    ? Props
+    : never
+  : T extends __COMPONENT__<any, infer Props>
+    ? Props
+    : never"#
         .to_owned();
 
     code = code.replace("__COMPONENT__", component_name);
@@ -228,6 +241,10 @@ fn preact_jsx_type_code(component_name: &str, upper_name: &str, html_props_name:
         "ComponentProps<T>",
         "JSX.Element",
         "keyof JSX.IntrinsicElements",
+    )
+    .replace(
+        "  args?: { of: [T, P] } | { of: any } | undefined\n",
+        "  args?: { of: [T, P] } | { of: any } | undefined\n  skipPropsComparison?: { [K in [T, P] extends [T, P] ? 'known' : 'generic']?: never } | undefined\n",
     )
 }
 
@@ -246,13 +263,6 @@ fn solid_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: 
         "defaultProps?: MaybeAccessor<Partial<TProps> & DataAttrs>",
     );
     code
-}
-
-fn solid_v2_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: &str) -> String {
-    solid_jsx_type_code(component_name, upper_name, html_props_name).replace(
-        "= Extract<Extract<F, keyof JsxStyleProps>, keyof ComponentProps<T>>",
-        "= Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>",
-    )
 }
 
 fn vue_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: &str) -> String {
@@ -285,9 +295,15 @@ export interface AsProps {
   as?: ElementType | undefined
 }
 
+export interface __COMPONENT__Args<T, P> {
+  args?: { of: [T, P] } | { of: any } | undefined
+}
+
 export interface __COMPONENT__<T extends ElementType, P extends AnyProps = {}> extends FunctionalComponent<
   JsxHTMLProps<ComponentProps<T> & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>
-> {}
+> {
+  __styled?: __COMPONENT__Args<T, P> | undefined
+}
 
 interface RuntimeRecipeFn {
   __type: any
@@ -301,7 +317,7 @@ export interface JsxFactoryOptions<TProps extends AnyProps, F extends string = s
 }
 
 // Filters the few forwarded keys; a nested conditional here hits TS2590 on components with many props.
-type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<Extract<F, keyof JsxStyleProps>, keyof ComponentProps<T>>
+type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>
 
 /** Props `S`, with each forwarded prop that shares a style prop's name typed from the component. */
 export type WithForwardedProps<S, T extends ElementType, F extends string> = [ForwardedStyleKeys<T, F>] extends [never]
@@ -310,8 +326,10 @@ export type WithForwardedProps<S, T extends ElementType, F extends string> = [Fo
 
 export type JsxRecipeProps<T extends ElementType, P extends AnyProps> = JsxHTMLProps<ComponentProps<T> & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>
 
-export type JsxElement<T extends ElementType, P extends AnyProps> = T extends __COMPONENT__<infer A, infer B>
-  ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+export type JsxElement<T extends ElementType, P extends AnyProps> = '__styled' extends keyof T
+  ? T extends { __styled?: __COMPONENT__Args<infer A extends ElementType, infer B extends AnyProps> | undefined }
+    ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+    : __COMPONENT__<T, P>
   : __COMPONENT__<T, P>
 
 export interface JsxFactory {
@@ -328,7 +346,13 @@ export type __UPPER__ = JsxFactory & JsxElements
 
 export type __HTML_PROPS__<T extends ElementType> = JsxHTMLProps<ComponentProps<T> & UnstyledProps & AsProps, JsxStyleProps>
 
-export type StyledVariantProps<T extends __COMPONENT__<any, any>> = T extends __COMPONENT__<any, infer Props> ? Props : never"#
+export type StyledVariantProps<T extends ElementType> = '__styled' extends keyof T
+  ? T extends { __styled?: __COMPONENT__Args<any, infer Props> | undefined }
+    ? Props
+    : never
+  : T extends __COMPONENT__<any, infer Props>
+    ? Props
+    : never"#
         .to_owned();
 
     code = code.replace("__COMPONENT__", component_name);
@@ -362,9 +386,14 @@ export interface AsProps {{
   as?: ElementType | undefined
 }}
 
+export interface __COMPONENT__Args<T, P> {{
+  args?: {{ of: [T, P] }} | {{ of: any }} | undefined
+}}
+
 export interface __COMPONENT__<T extends ElementType, P extends AnyProps = {{}}> {{
   (props: JsxHTMLProps<{component_props} & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>): {element_return}
   displayName?: string
+  __styled?: __COMPONENT__Args<T, P> | undefined
 }}
 
 interface RuntimeRecipeFn {{
@@ -379,7 +408,7 @@ export interface JsxFactoryOptions<TProps extends AnyProps, F extends string = s
 }}
 
 // Filters the few forwarded keys; a nested conditional here hits TS2590 on components with many props.
-type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<Extract<F, keyof JsxStyleProps>, keyof {component_props}>
+type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<F, keyof JsxStyleProps> & keyof {component_props}
 
 /** Props `S`, with each forwarded prop that shares a style prop's name typed from the component. */
 export type WithForwardedProps<S, T extends ElementType, F extends string> = [ForwardedStyleKeys<T, F>] extends [never]
@@ -388,8 +417,10 @@ export type WithForwardedProps<S, T extends ElementType, F extends string> = [Fo
 
 export type JsxRecipeProps<T extends ElementType, P extends AnyProps> = JsxHTMLProps<{component_props} & UnstyledProps & AsProps, Assign<JsxStyleProps, P>>
 
-export type JsxElement<T extends ElementType, P extends AnyProps> = T extends __COMPONENT__<infer A, infer B>
-  ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+export type JsxElement<T extends ElementType, P extends AnyProps> = '__styled' extends keyof T
+  ? T extends {{ __styled?: __COMPONENT__Args<infer A extends ElementType, infer B extends AnyProps> | undefined }}
+    ? __COMPONENT__<A, Pretty<DistributiveUnion<P, B>>>
+    : __COMPONENT__<T, P>
   : __COMPONENT__<T, P>
 
 export interface JsxFactory {{
@@ -406,7 +437,13 @@ export type __UPPER__ = JsxFactory & JsxElements
 
 export type __HTML_PROPS__<T extends ElementType> = JsxHTMLProps<{component_props} & UnstyledProps & AsProps, JsxStyleProps>
 
-export type StyledVariantProps<T extends __COMPONENT__<any, any>> = T extends __COMPONENT__<any, infer Props> ? Props : never"#
+export type StyledVariantProps<T extends ElementType> = '__styled' extends keyof T
+  ? T extends {{ __styled?: __COMPONENT__Args<any, infer Props> | undefined }}
+    ? Props
+    : never
+  : T extends __COMPONENT__<any, infer Props>
+    ? Props
+    : never"#
     );
 
     code = code.replace("__COMPONENT__", component_name);
