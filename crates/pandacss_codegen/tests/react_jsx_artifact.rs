@@ -233,6 +233,7 @@ fn react_types_include_jsx_factory_surface() {
     assert!(jsx.contains("  __styled?: PandaComponentArgs<T, P> | undefined\n}"));
     assert!(!jsx.contains("T extends PandaComponent<infer A, infer B>"));
     assert!(jsx.contains("= '__styled' extends keyof T\n"));
+    assert!(jsx.contains("= Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>\n"));
     assert!(jsx.contains("export type StyledVariantProps"));
     assert!(jsx.contains("T extends keyof JSX.IntrinsicElements"));
     assert!(jsx.contains("type BaseComponentProps<T extends ElementType> = ComponentProps<T> & UnstyledProps & AsProps\n"));

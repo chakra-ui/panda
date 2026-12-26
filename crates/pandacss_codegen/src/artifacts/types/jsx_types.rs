@@ -82,7 +82,7 @@ fn object_literal_module(
                 ],
                 "./system",
             ))
-            .with_item(type_raw(solid_v2_jsx_type_code(
+            .with_item(type_raw(solid_jsx_type_code(
                 component_name,
                 upper_name,
                 html_props_name,
@@ -189,7 +189,7 @@ export interface JsxFactoryOptions<TProps extends AnyProps, F extends string = s
 }
 
 // Filters the few forwarded keys; a nested conditional here hits TS2590 on components with many props.
-type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<Extract<F, keyof JsxStyleProps>, keyof ComponentProps<T>>
+type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>
 
 /** Props `S`, with each forwarded prop that shares a style prop's name typed from the component. */
 export type WithForwardedProps<S, T extends ElementType, F extends string> = [ForwardedStyleKeys<T, F>] extends [never]
@@ -242,6 +242,10 @@ fn preact_jsx_type_code(component_name: &str, upper_name: &str, html_props_name:
         "JSX.Element",
         "keyof JSX.IntrinsicElements",
     )
+    .replace(
+        "  args?: { of: [T, P] } | { of: any } | undefined\n",
+        "  args?: { of: [T, P] } | { of: any } | undefined\n  skipPropsComparison?: { [K in [T, P] extends [T, P] ? 'known' : 'generic']?: never } | undefined\n",
+    )
 }
 
 fn solid_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: &str) -> String {
@@ -259,13 +263,6 @@ fn solid_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: 
         "defaultProps?: MaybeAccessor<Partial<TProps> & DataAttrs>",
     );
     code
-}
-
-fn solid_v2_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: &str) -> String {
-    solid_jsx_type_code(component_name, upper_name, html_props_name).replace(
-        "= Extract<Extract<F, keyof JsxStyleProps>, keyof ComponentProps<T>>",
-        "= Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>",
-    )
 }
 
 fn vue_jsx_type_code(component_name: &str, upper_name: &str, html_props_name: &str) -> String {
@@ -320,7 +317,7 @@ export interface JsxFactoryOptions<TProps extends AnyProps, F extends string = s
 }
 
 // Filters the few forwarded keys; a nested conditional here hits TS2590 on components with many props.
-type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<Extract<F, keyof JsxStyleProps>, keyof ComponentProps<T>>
+type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<F, keyof JsxStyleProps> & keyof ComponentProps<T>
 
 /** Props `S`, with each forwarded prop that shares a style prop's name typed from the component. */
 export type WithForwardedProps<S, T extends ElementType, F extends string> = [ForwardedStyleKeys<T, F>] extends [never]
@@ -411,7 +408,7 @@ export interface JsxFactoryOptions<TProps extends AnyProps, F extends string = s
 }}
 
 // Filters the few forwarded keys; a nested conditional here hits TS2590 on components with many props.
-type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<Extract<F, keyof JsxStyleProps>, keyof {component_props}>
+type ForwardedStyleKeys<T extends ElementType, F extends string> = Extract<F, keyof JsxStyleProps> & keyof {component_props}
 
 /** Props `S`, with each forwarded prop that shares a style prop's name typed from the component. */
 export type WithForwardedProps<S, T extends ElementType, F extends string> = [ForwardedStyleKeys<T, F>] extends [never]

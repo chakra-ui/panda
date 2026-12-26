@@ -2,4 +2,5 @@
 '@pandacss/compiler': patch
 ---
 
-Fix slow type-checking when `styled(Component, recipe)` wraps a component that already accepts style props.
+Fix slow type-checking when you wrap components with `styled`, nest `styled` calls, or annotate a component as
+`StyledComponent` in Preact.

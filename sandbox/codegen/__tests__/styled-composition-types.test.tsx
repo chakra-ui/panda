@@ -42,6 +42,28 @@ describe('styled(Component, recipe) types', () => {
     expectTypeOf<StyledComponent<'a'>>().not.toExtend<StyledComponent<'button'>>()
   })
 
+  test('a nested styled call keeps every variant', () => {
+    const _Styled = styled(styled('button', tone), size)
+
+    expectTypeOf<keyof StyledVariantProps<typeof _Styled>>().toEqualTypeOf<'tone' | 'size'>()
+  })
+
+  test('a generic styled component is assignable to a looser or narrower type', () => {
+    const loosen = <T extends 'button' | 'a', P extends Record<string, unknown>>(component: StyledComponent<T, P>) => {
+      const loose: StyledComponent<any, any> = component
+      return loose
+    }
+
+    const narrow = <T extends 'button' | 'a', U extends T>(component: StyledComponent<T>) => {
+      const narrowed: StyledComponent<U> = component
+      return narrowed
+    }
+
+    expectTypeOf(narrow).toBeFunction()
+    expectTypeOf(loosen).returns.toEqualTypeOf<StyledComponent<any, any>>()
+    expectTypeOf<typeof Base>().not.toExtend<StyledComponent<'button', { tone?: 'nope' }>>()
+  })
+
   test('a function component that accepts style props adds only the new variants', () => {
     const Plain = (props: BaseProps & { label?: string }) => <Base {...props} />
     const _Styled = styled(Plain, size)
