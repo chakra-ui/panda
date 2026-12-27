@@ -93,14 +93,26 @@ pub(super) fn rewrites_for_jsx_opening_element(
         ConditionalSpreadPlan::Runtime(rewrite) => Some(rewrite),
         ConditionalSpreadPlan::StyleOnly => None,
     };
-    let Some(selected) = select_slots(system, jsx, &parsed.attributes, &class_name, runtime_spread)
+    let Some(mut selected) =
+        select_slots(system, jsx, &parsed.attributes, &class_name, runtime_spread)
     else {
         return Vec::new();
     };
+    let type_arguments = match (&tag, jsx.source.type_arguments_span) {
+        (ElementTag::Component(_), Some(span)) => {
+            let Some(text) = super::resolve::span_slice(source, span) else {
+                return Vec::new();
+            };
+            selected.preserved.push(span);
+            Some(text)
+        }
+        _ => None,
+    };
+    let content = print_opening_element(&tag, type_arguments, &parsed, &selected, &class_name);
     let mut rewrites = vec![Rewrite {
         start: jsx.span.start,
         end: jsx.span.end,
-        content: print_opening_element(&tag, &parsed, &selected, &class_name),
+        content,
         preserved: selected.preserved,
         helper: TransformHelperFacts {
             needs_cx: class_name.needs_cx,
@@ -177,11 +189,11 @@ fn recipe_style_prop_rewrite(
         pattern_transform,
     )?;
 
-    let tag = opening_tag_span(source, jsx.span)?;
+    let header = opening_tag_header_span(jsx)?;
     let mut out = String::from("<");
-    out.push_str(super::resolve::span_slice(source, tag)?);
+    out.push_str(super::resolve::span_slice(source, header)?);
     let mut preserved = style_lower::preserved_source_spans(&style_only);
-    preserved.push(tag);
+    preserved.push(header);
 
     for attr in &parsed.attributes {
         if folds(attr) || attr.name.as_deref() == Some(class_attr) {
@@ -278,11 +290,11 @@ fn partial_fold_rewrite(
         pattern_transform,
     )?;
 
-    let tag = opening_tag_span(source, jsx.span)?;
+    let header = opening_tag_header_span(jsx)?;
     let mut out = String::from("<");
-    out.push_str(super::resolve::span_slice(source, tag)?);
+    out.push_str(super::resolve::span_slice(source, header)?);
     let mut preserved = style_lower::preserved_source_spans(&folded);
-    preserved.push(tag);
+    preserved.push(header);
 
     for attr in &parsed.attributes {
         if attr.span != opaque.span
@@ -378,30 +390,33 @@ fn folds_into_class_name(
         && jsx_config.should_extract_prop(tag_name, name)
 }
 
-/// Span of the tag name inside an opening element, e.g. `styled.button`.
-fn opening_tag_span(source: &str, element: Span) -> Option<Span> {
-    let start = element.start.checked_add(1)?;
-    let bytes = source.as_bytes();
-    let mut end = usize::try_from(start).ok()?;
-    while bytes
-        .get(end)
-        .is_some_and(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | b'/' | b'>'))
-    {
-        end += 1;
-    }
-    let end = u32::try_from(end).ok()?;
-    (end > start).then_some(Span { start, end })
+/// Span covering the opening tag name through any generic type arguments,
+/// e.g. `Button<Item>` or `Tabs.Root<TabItem, string>`.
+fn opening_tag_header_span(jsx: &ExtractedJsx) -> Option<Span> {
+    let tag = jsx.source.tag_name_span?;
+    let end = jsx
+        .source
+        .type_arguments_span
+        .map_or(tag.end, |type_arguments| type_arguments.end);
+    (end > tag.start).then_some(Span {
+        start: tag.start,
+        end,
+    })
 }
 
-/// `<tag …attrs className=…>` — the JSX spelling of the selected slots.
+/// `<tag<T> …attrs className=…>` — the JSX spelling of the selected slots.
 fn print_opening_element(
     tag: &ElementTag,
+    type_arguments: Option<&str>,
     parsed: &ParsedOpeningElement,
     selected: &SelectedSlots,
     class_name: &helper::ClassNamePrint,
 ) -> String {
     let mut out = String::from("<");
     out.push_str(tag.opening_name());
+    if let Some(type_arguments) = type_arguments {
+        out.push_str(type_arguments);
+    }
     for part in &selected.parts {
         out.push(' ');
         out.push_str(part);

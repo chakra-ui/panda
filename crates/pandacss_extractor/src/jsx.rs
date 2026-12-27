@@ -25,6 +25,7 @@ use oxc_ast::ast::{
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
+use oxc_span::GetSpan;
 use rustc_hash::FxHashSet;
 use serde::Serialize;
 use smallvec::SmallVec;
@@ -100,6 +101,10 @@ pub struct JsxSourceFacts {
     pub args: Vec<ExpressionFacts>,
     pub factory_intrinsic: Option<String>,
     pub styled_base: bool,
+    /// Oxc span of `JSXOpeningElement::name` (e.g. `Button`, `Tabs.Root`).
+    pub tag_name_span: Option<Span>,
+    /// Oxc span of `JSXOpeningElement::type_arguments` (e.g. `<Item, string>`).
+    pub type_arguments_span: Option<Span>,
 }
 
 /// One opening-element attribute located from the AST.
@@ -799,12 +804,7 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
                 },
                 panda_owned,
                 style,
-                source: element_source_facts(
-                    retain,
-                    styled_intrinsic,
-                    has_styled_base,
-                    &element.name,
-                ),
+                source: element_source_facts(retain, styled_intrinsic, has_styled_base, element),
             });
         }
         walk::walk_jsx_element(self, jsx_el);
@@ -839,15 +839,21 @@ fn element_source_facts(
     retain: bool,
     styled_intrinsic: Option<String>,
     styled_base: bool,
-    name: &JSXElementName<'_>,
+    element: &JSXOpeningElement<'_>,
 ) -> JsxSourceFacts {
     if !retain {
         return JsxSourceFacts::default();
     }
     JsxSourceFacts {
         kind: JsxSourceKind::Element,
-        factory_intrinsic: styled_intrinsic.or_else(|| factory_intrinsic_from_jsx_name(name)),
+        factory_intrinsic: styled_intrinsic
+            .or_else(|| factory_intrinsic_from_jsx_name(&element.name)),
         styled_base,
+        tag_name_span: Some(span_from_oxc(element.name.span())),
+        type_arguments_span: element
+            .type_arguments
+            .as_ref()
+            .map(|type_arguments| span_from_oxc(type_arguments.span)),
         ..Default::default()
     }
 }

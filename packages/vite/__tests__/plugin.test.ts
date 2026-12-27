@@ -183,6 +183,58 @@ describe('@pandacss/vite', () => {
     expect(await foldedButton(server, '20px')).toMatchInlineSnapshot(`"c_red fs_20px"`)
   })
 
+  it('transforms a generic JSX component with style props when transform is enabled', async () => {
+    const genericConfig = `export default {
+  outdir: 'styled-system',
+  jsxFramework: 'react',
+  include: ['**/*.tsx'],
+  importMap: {
+    css: ['@panda/css'],
+    recipe: ['@panda/recipes'],
+    pattern: ['@panda/patterns'],
+    jsx: ['@panda/jsx', '@acme/ui'],
+    tokens: ['@panda/tokens'],
+  },
+  utilities: {
+    color: { className: 'c' },
+    fontSize: { className: 'fs' },
+  },
+  theme: {
+    recipes: {
+      button: {
+        className: 'button',
+        jsx: ['Button'],
+        base: { display: 'inline-flex' },
+        variants: {
+          size: {
+            sm: { fontSize: '12px' },
+          },
+        },
+      },
+    },
+  },
+}
+`
+    dir = createFixture(`{ color: 'red' }`, genericConfig)
+    const uiDir = join(dir, 'node_modules', '@acme', 'ui')
+    mkdirSync(uiDir, { recursive: true })
+    writeFileSync(join(uiDir, 'package.json'), JSON.stringify({ name: '@acme/ui', type: 'module', main: 'index.js' }))
+    writeFileSync(join(uiDir, 'index.js'), 'export const Button = (props) => props\n')
+    writeFileSync(
+      join(dir, 'Generic.tsx'),
+      [
+        "import { Button } from '@acme/ui'",
+        'type Item = { id: string }',
+        'export const Demo = () => <Button<Item> size="sm" color="red" />',
+        '',
+      ].join('\n'),
+    )
+    server = await startServer(dir, { transform: true })
+
+    const transformed = await server.transformRequest('/Generic.tsx')
+    expect(transformed?.code).toContain('c_red')
+  })
+
   it('injects the stylesheet into the CSS file that declares Panda layers', async () => {
     dir = createFixture(`{ color: 'red' }`)
     server = await startServer(dir)

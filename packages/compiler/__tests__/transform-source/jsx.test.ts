@@ -694,6 +694,23 @@ describe('compiler.transformSource: jsx', () => {
     `)
   })
 
+  test('preserves generic type arguments when folding style props on a recipe component', () => {
+    const source = lines(
+      "import { Button } from '@acme/ui'",
+      'type Item = { id: string }',
+      'export const a = <Button<Item> size="sm" color="red" />',
+      'export const b = <Button<Item, Array<string>> size="sm" color="red" />',
+    )
+
+    const result = pandaJsxCompiler.transformSource({ path: 'src/app.tsx', source })
+    expect(result.code).toMatchInlineSnapshot(`
+      "import { Button } from '@acme/ui'
+      type Item = { id: string }
+      export const a = <Button<Item> size="sm" className="color_red" />
+      export const b = <Button<Item, Array<string>> size="sm" className="color_red" />"
+    `)
+  })
+
   test('folds a nested conditional style prop into a className expression', () => {
     const source = lines(
       "import { Button } from '@acme/ui'",

@@ -1,6 +1,9 @@
 //! Recipe and pattern JSX components.
 
-use super::common::{transform_jsx_patterns, transform_jsx_recipes, transform_panda_jsx_patterns};
+use super::common::{
+    assert_reparses, transform_jsx_patterns, transform_jsx_recipes, transform_jsx_slot_recipes,
+    transform_panda_jsx_patterns,
+};
 use indoc::indoc;
 use insta::assert_snapshot;
 
@@ -230,4 +233,81 @@ fn wrap_pattern_jsx_rewrites_static_props() {
 
     assert!(output.changed);
     assert_snapshot!(output.code, @r#"export const el = <div className="gap_6 justify-content_center" />;"#);
+}
+
+#[test]
+fn preserves_type_arguments_on_a_generic_recipe_jsx_component() {
+    let source = indoc! {r#"
+        import { Button } from '@acme/ui';
+        type Item = { id: string };
+        export const el = <Button<Item> size="sm" color="red" />;
+        export const paired = <Button<Item> size="sm" color="red">Save</Button>;
+    "#};
+
+    let output = transform_jsx_recipes("src/app.tsx", source);
+
+    assert!(output.changed);
+    assert_snapshot!(output.code, @r#"
+    import { Button } from '@acme/ui';
+    type Item = { id: string };
+    export const el = <Button<Item> size="sm" className="color_red" />;
+    export const paired = <Button<Item> size="sm" className="color_red">Save</Button>;
+    "#);
+    assert_reparses(&output.code);
+}
+
+#[test]
+fn preserves_complex_type_arguments_on_a_generic_recipe_jsx_component() {
+    let source = indoc! {r#"
+        import { Button } from '@acme/ui';
+        type Item = { id: string };
+        export const a = <Button<Item, string> size="sm" color="red" />;
+        export const b = <Button<Array<Item>> size="sm" color="red" />;
+        export const c = <Button<(item: Item) => void> size="sm" color="red" />;
+        export const d = <Button<">/"> size="sm" color="red" />;
+        export const e = (
+          <Button<
+            Item,
+            string
+          > size="sm" color="red" />
+        );
+    "#};
+
+    let output = transform_jsx_recipes("src/app.tsx", source);
+
+    assert!(output.changed);
+    assert_snapshot!(output.code, @r#"
+    import { Button } from '@acme/ui';
+    type Item = { id: string };
+    export const a = <Button<Item, string> size="sm" className="color_red" />;
+    export const b = <Button<Array<Item>> size="sm" className="color_red" />;
+    export const c = <Button<(item: Item) => void> size="sm" className="color_red" />;
+    export const d = <Button<">/"> size="sm" className="color_red" />;
+    export const e = (
+      <Button<
+        Item,
+        string
+      > size="sm" className="color_red" />
+    );
+    "#);
+    assert_reparses(&output.code);
+}
+
+#[test]
+fn preserves_type_arguments_on_a_generic_slot_recipe_member_jsx_component() {
+    let source = indoc! {r#"
+        import { Tabs } from '@acme/ui';
+        type TabItem = { value: string };
+        export const el = <Tabs.Root<TabItem> size="sm" color="red" />;
+    "#};
+
+    let output = transform_jsx_slot_recipes("src/app.tsx", source);
+
+    assert!(output.changed);
+    assert_snapshot!(output.code, @r#"
+    import { Tabs } from '@acme/ui';
+    type TabItem = { value: string };
+    export const el = <Tabs.Root<TabItem> size="sm" className="color_red" />;
+    "#);
+    assert_reparses(&output.code);
 }
