@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "preact": "10.27.3",
-    "vite": "7.2.7"
+    "vite": "8.4.6"
   },
   "engines": {
     "node": ">=22"

@@ -20,7 +20,7 @@
     "@pandacss/vite": "workspace:*",
     "@preact/preset-vite": "2.10.6",
     "typescript": "6.0.3",
-    "vite": "7.3.6",
+    "vite": "8.4.6",
     "vite-tsconfig-paths": "5.1.4"
   }
 }

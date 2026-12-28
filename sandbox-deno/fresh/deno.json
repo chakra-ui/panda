@@ -17,7 +17,7 @@
     "url": "node:url",
     "fresh": "jsr:@fresh/core@^2.3.3",
     "@fresh/plugin-vite": "jsr:@fresh/plugin-vite@^1.1.0",
-    "vite": "npm:vite@^7.2.6",
+    "vite": "npm:vite@^8.0.0",
     "preact": "npm:preact@^10.27.2",
     "preact/jsx-runtime": "npm:preact@^10.27.2/jsx-runtime",
     "preact/jsx-dev-runtime": "npm:preact@^10.27.2/jsx-dev-runtime",

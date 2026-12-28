@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "postcss": "8.5.28",
-    "vite": "7.3.6"
+    "vite": "8.4.6"
   },
   "engines": {
     "node": ">=22"

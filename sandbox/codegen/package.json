@@ -46,7 +46,7 @@
     "solid-js-v2": "npm:solid-js@2.0.0-rc.23",
     "tsx": "4.20.6",
     "typescript": "6.0.3",
-    "vite": "7.3.6",
+    "vite": "8.4.6",
     "vite-plugin-solid": "2.11.14",
     "vitest": "4.1.11",
     "vue": "3.5.42"
