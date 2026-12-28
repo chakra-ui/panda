@@ -42,7 +42,7 @@
   "dependencies": {
     "@pandacss/compiler": "workspace:*",
     "@pandacss/compiler-shared": "workspace:*",
-    "unplugin": "^2.3.11"
+    "unplugin": "^3.0.0"
   },
   "devDependencies": {
     "rolldown": "1.2.7"
