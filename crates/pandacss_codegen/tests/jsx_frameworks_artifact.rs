@@ -277,7 +277,7 @@ fn emits_object_jsx_factory_for_non_react_frameworks() {
         (
             "solid-v2",
             "from '@solidjs/web';",
-            "Dynamic,\n      merge(elementProps",
+            "Dynamic,\n      merge(() => normalizeHTMLProps(htmlProps), elementProps, {",
             "import type { ComponentProps, JSX } from '@solidjs/web';",
         ),
         (
@@ -433,6 +433,24 @@ fn solid_v2_factory_and_slot_context_preserve_class_values() {
         context.contains("mergeSolidClass(undefined, own, resolvedSlots()._classNameMap?.[slot])")
     );
     assert!(!context.contains("...restProps"));
+}
+
+#[test]
+fn solid_v2_pattern_components_read_css_without_tracking_other_props() {
+    for mode in [JsxStylePropsConfig::Minimal, JsxStylePropsConfig::None] {
+        let mut config = config("solid-v2");
+        config.jsx_style_props = Some(mode);
+        let artifacts = ArtifactGraph.generate_all(
+            CodegenContext::config_only(&config),
+            GenerateOptions::default(),
+        );
+        let stack = file(
+            artifact(&artifacts, ArtifactId::JsxPatterns),
+            "jsx/stack.mjs",
+        );
+
+        assert!(stack.contains("merge(restProps, { get css() {"), "{stack}");
+    }
 }
 
 #[test]
