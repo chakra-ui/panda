@@ -169,7 +169,7 @@ const grid = definePattern({
     minChildWidth: { type: 'token', value: 'sizes', property: 'width' },
   },
   defaultValues(props) {
-    return { gap: props.columnGap || props.rowGap ? undefined : '8px' }
+    return { gap: props.columnGap != null || props.rowGap != null ? undefined : '8px' }
   },
   transform(props, { map, isCssUnit }) {
     const { columnGap, rowGap, gap, columns, minChildWidth, ...rest } = props
@@ -223,7 +223,14 @@ const wrap = definePattern({
     justify: { type: 'property', value: 'justifyContent' },
   },
   transform(props) {
-    const { columnGap, rowGap, gap = columnGap || rowGap ? undefined : '8px', align, justify, ...rest } = props
+    const {
+      columnGap,
+      rowGap,
+      gap = columnGap != null || rowGap != null ? undefined : '8px',
+      align,
+      justify,
+      ...rest
+    } = props
     return {
       display: 'flex',
       flexWrap: 'wrap',
