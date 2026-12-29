@@ -87,6 +87,8 @@ https://panda-css.canny.io/
 
 ## Making a Pull Request?
 
+For bug fixes, open an issue with a reproduction first and link it in your PR. Typos and docs fixes don't need one.
+
 Pull requests need only the :+1: of two or more collaborators to be merged; when the PR author is a collaborator, that
 counts as one.
 
@@ -99,7 +101,7 @@ When you create a commit we kindly ask you to follow the convention `category(sc
 message while using one of the following categories:
 
 - `feat / feature`: all changes that introduce completely new code or new features
-- `fix`: changes that fix a bug (ideally you will additionally reference an issue if present)
+- `fix`: changes that fix a bug (reference the issue it fixes)
 - `refactor`: any code related change that is not a fix nor a feature
 - `docs`: changing existing or creating new documentation (i.e. README, docs for usage of a lib or cli usage)
 - `build`: all changes regarding the build of the software, changes to dependencies or the addition of new dependencies
