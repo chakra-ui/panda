@@ -77,6 +77,7 @@ function withDefaults(defaults: Props, props: Props): Props {
 
 const localKeys = new Set(['as', 'unstyled', 'class', 'className'])
 const htmlKeys = new Set<string>(normalizeHTMLProps.keys)
+const htmlKeyByAttr = new Map(normalizeHTMLProps.keys.map((key) => [Object.keys(normalizeHTMLProps({ [key]: true }))[0], key]))
 
 function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: StyledOptions = {}): StyledComponentFn {
   const cvaFn = configOrCva.__cva__ || configOrCva.__recipe__ ? configOrCva as JsxRecipeFn : cva(configOrCva as RecipeDefinition) as unknown as JsxRecipeFn
@@ -105,7 +106,11 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
 
   const __COMPONENT__ = (props: Props) => {
     const mergedProps = withDefaults(getDefaultProps(), props)
-    const elementProps = omit(mergedProps, (key) => typeof key === 'string' && (isOwnKey(key) || isStyleKey(key)))
+    const hasHtmlProp = (attr: string) => {
+      const key = htmlKeyByAttr.get(attr)
+      return key !== undefined && key in mergedProps
+    }
+    const elementProps = omit(mergedProps, (key) => typeof key === 'string' && (isOwnKey(key) || isStyleKey(key) || hasHtmlProp(key)))
     const htmlProps = omit(mergedProps, (key) => typeof key !== 'string' || !htmlKeys.has(key))
 
     const classes = () => {
@@ -132,7 +137,7 @@ function styledFn(element: StyledBase, configOrCva: RecipeInput = {}, options: S
 
     return createComponent(
       Dynamic as Component<Props>,
-      merge(elementProps, () => normalizeHTMLProps(htmlProps), {
+      merge(() => normalizeHTMLProps(htmlProps), elementProps, {
         get component() {
           return (mergedProps.as ?? __base__) as ValidComponent
         },

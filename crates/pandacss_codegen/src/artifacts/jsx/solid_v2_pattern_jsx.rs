@@ -43,11 +43,11 @@ pub(super) fn module(ctx: CodegenContext<'_>, name: &str, pattern: &PatternConfi
             )
         }
         JsxStylePropsConfig::Minimal => format!(
-            "merge(restProps, () => ({{ css: mergeCss({style}(patternProps() as Parameters<typeof {style}>[0]), props.css) }}))"
+            "merge(restProps, {{ get css() {{ return mergeCss({style}(patternProps() as Parameters<typeof {style}>[0]), props.css) }} }})"
         ),
         JsxStylePropsConfig::None => {
             format!(
-                "merge(restProps, () => ({{ css: {style}(patternProps() as Parameters<typeof {style}>[0]) }}))"
+                "merge(restProps, {{ get css() {{ return {style}(patternProps() as Parameters<typeof {style}>[0]) }} }})"
             )
         }
     };

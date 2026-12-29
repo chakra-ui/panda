@@ -1,5 +1,5 @@
-import { createComponent, createSignal, flush, merge } from 'solid-js'
-import { render } from '@solidjs/web'
+import { createComponent, createMemo, createSignal, flush, merge, omit } from 'solid-js'
+import { Dynamic, render } from '@solidjs/web'
 import { afterEach, describe, expect, test } from 'vitest'
 import { sva } from '../../../styled-system-solid-v2/css'
 import { Stack, createSlotRecipeContext, styled } from '../../../styled-system-solid-v2/jsx'
@@ -68,6 +68,75 @@ describe('solid-v2 styled factory', () => {
     expect(icon.renders).toBe(1)
   })
 
+  test.each(['children', 'icon'])('JSX in `%s` is not re-created when a spread changes', (prop) => {
+    const [state, setState] = createSignal('a')
+    const jsx = counter('jsx')
+    const TrackedHost = (props: Props) => {
+      const content = createMemo(() => props[prop])
+      return createComponent(
+        Dynamic as any,
+        merge(omit(props, 'children', 'icon'), { component: 'p', children: content }),
+      )
+    }
+
+    const container = mount(() =>
+      createComponent(
+        styled(TrackedHost),
+        merge(() => ({ 'data-state': state() }), {
+          get [prop]() {
+            return createComponent(jsx.Component, {})
+          },
+        }) as any,
+      ),
+    )
+    setState('b')
+    flush()
+
+    expect(container.firstElementChild?.getAttribute('data-state')).toBe('b')
+    expect(jsx.renders).toBe(1)
+  })
+
+  test('typed text survives a spread change', () => {
+    const [state, setState] = createSignal('a')
+
+    const container = mount(() =>
+      createComponent(
+        styled.div,
+        merge(() => ({ 'data-state': state(), htmlWidth: state() }), {
+          get children() {
+            return document.createElement('input')
+          },
+        }),
+      ),
+    )
+    const input = container.querySelector('input')!
+    input.value = 'typed'
+    setState('b')
+    flush()
+
+    expect(container.firstElementChild?.getAttribute('data-state')).toBe('b')
+    expect(container.firstElementChild?.getAttribute('width')).toBe('b')
+    expect(container.querySelector('input')).toBe(input)
+  })
+
+  test('an html prop wins over the forwarded prop of the same name', () => {
+    const [on, setOn] = createSignal(true)
+    const Img = styled('img', {}, { forwardProps: ['width'] })
+
+    const container = mount(() =>
+      createComponent(Img, merge({ width: '1' }, () => (on() ? { htmlWidth: '2' } : {})) as any),
+    )
+    const width = () => container.querySelector('img')?.getAttribute('width')
+
+    expect(width()).toBe('2')
+    setOn(false)
+    flush()
+    expect(width()).toBe('1')
+    setOn(true)
+    flush()
+    expect(width()).toBe('2')
+  })
+
   test('an html prop change updates the attribute', () => {
     const [width, setWidth] = createSignal(1)
 
@@ -105,7 +174,9 @@ describe('solid-v2 slot recipe context', () => {
   test('a slot part renders its slot class and data-slot', () => {
     const container = mount(() => createComponent(Root, { visual: 'outline', class: 'custom' }))
 
-    expect(container.innerHTML).toMatchInlineSnapshot(`"<div data-slot="root" class="slot-button__root slot-button__root--visual_outline custom"></div>"`)
+    expect(container.innerHTML).toMatchInlineSnapshot(
+      `"<div data-slot="root" class="slot-button__root slot-button__root--visual_outline custom"></div>"`,
+    )
   })
 
   test('unstyled drops the slot class but keeps the user class and data-slot', () => {
@@ -264,4 +335,3 @@ describe('solid-v2 props added after first render', () => {
     expect(container.querySelector('img')?.getAttribute('width')).toBe('2')
   })
 })
-
