@@ -299,7 +299,6 @@ fn finish_branches(
 
 enum ProjectedSpread {
     Conditional(Option<Literal>, Option<Literal>),
-    Upsert(Option<Literal>),
     Open,
 }
 
@@ -327,7 +326,7 @@ fn project_spread(spread: &StyleSpread) -> ProjectedSpread {
             ..
         } => ProjectedSpread::Conditional(project_literal(consequent), project_literal(alternate)),
         StyleSpread::And { value, .. } | StyleSpread::OpenWithFallback { fallback: value } => {
-            ProjectedSpread::Upsert(project_literal(value))
+            ProjectedSpread::Conditional(project_literal(value), None)
         }
         StyleSpread::Open { .. } => ProjectedSpread::Open,
     }
@@ -344,7 +343,7 @@ fn into_project_spread(spread: StyleSpread) -> ProjectedSpread {
             into_project_literal(alternate),
         ),
         StyleSpread::And { value, .. } | StyleSpread::OpenWithFallback { fallback: value } => {
-            ProjectedSpread::Upsert(into_project_literal(value))
+            ProjectedSpread::Conditional(into_project_literal(value), None)
         }
         StyleSpread::Open { .. } => ProjectedSpread::Open,
     }
@@ -372,21 +371,7 @@ fn finish_object(
             ProjectedSpread::Conditional(consequent, alternate) => {
                 for lit in [consequent, alternate].into_iter().flatten() {
                     projected_any = true;
-                    if let Literal::Object(inner) = lit {
-                        for (key, value) in inner {
-                            Literal::combine_object_entry(&mut spread_conditions, key, value);
-                        }
-                    }
-                }
-            }
-            ProjectedSpread::Upsert(projected) => {
-                if let Some(lit) = projected {
-                    projected_any = true;
-                    if let Literal::Object(inner) = lit {
-                        for (key, value) in inner {
-                            Literal::upsert_object_entry(&mut entries, key, value);
-                        }
-                    }
+                    lit.combine_object_branches(&mut spread_conditions);
                 }
             }
             ProjectedSpread::Open => {}

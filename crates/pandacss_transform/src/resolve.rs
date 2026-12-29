@@ -230,6 +230,7 @@ pub(crate) fn rewrite_for_css_factory_call(
 ) -> Option<Rewrite> {
     let arg = args.first()?.as_ref()?;
     let name = match arg {
+        Literal::Object(_) if arg.has_conditional() => return None,
         Literal::Object(_) => factory.ident(&arg.to_json(), system.class_name_prefix()),
         Literal::String(name) => match factory {
             CssFactory::PositionTry => system.position_try(name)?.ident.clone(),

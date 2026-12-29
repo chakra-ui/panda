@@ -165,7 +165,7 @@ fn resolve_object(parts: &[ObjectPart], resolver: &Resolver<'_, '_>, anchor: Spa
                     open_spread = true;
                     if let Some(known) = project_literal(&fallback) {
                         let mut alternatives = Vec::new();
-                        collect_spread_styles(known, &mut alternatives);
+                        known.combine_object_branches(&mut alternatives);
                         for (key, mut value) in alternatives {
                             if let Some((_, previous)) =
                                 entries.iter().find(|(name, _)| name == &key)
@@ -192,27 +192,6 @@ fn resolve_object(parts: &[ObjectPart], resolver: &Resolver<'_, '_>, anchor: Spa
         }
     } else {
         object
-    }
-}
-
-fn collect_spread_styles(value: Literal, entries: &mut Vec<(String, Literal)>) {
-    match value {
-        Literal::Object(properties) => {
-            for (key, value) in properties {
-                Literal::combine_object_entry(entries, key, value);
-            }
-        }
-        Literal::Conditional(branches) => {
-            for branch in branches {
-                collect_spread_styles(branch, entries);
-            }
-        }
-        Literal::String(_)
-        | Literal::Token { .. }
-        | Literal::Number(_)
-        | Literal::Bool(_)
-        | Literal::Null
-        | Literal::Array(_) => {}
     }
 }
 

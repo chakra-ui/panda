@@ -54,6 +54,26 @@ fn library_build_info() -> BuildInfo {
 }
 
 #[test]
+fn keyframes_with_a_conditional_spread_emit_one_plain_value() {
+    let mut project = create_project(json!({}));
+    project.parse_file(
+        "fade.ts",
+        "import { keyframes } from '@panda/css'; keyframes({ from: { opacity: 0 }, ...(cond && { from: { opacity: 1 } }) });",
+    );
+    let mut plain = create_project(json!({}));
+    plain.parse_file(
+        "fade.ts",
+        "import { keyframes } from '@panda/css'; keyframes({ from: { opacity: 1 } });",
+    );
+    let config = create_config(json!({}));
+
+    assert_eq!(
+        project.stylesheet_snapshots(&config).inline_keyframes,
+        plain.stylesheet_snapshots(&config).inline_keyframes
+    );
+}
+
+#[test]
 fn clear_removes_hydrated_recipes() {
     let info = library_build_info();
     assert!(!info.recipes.base.is_empty());

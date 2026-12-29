@@ -23,6 +23,22 @@ fn rewrites_a_static_keyframes_object_to_the_name_string() {
 }
 
 #[test]
+fn an_object_that_depends_on_a_runtime_value_keeps_its_runtime_call() {
+    for call in [
+        "keyframes({ to: { opacity: cond ? 0 : 1 } })",
+        "keyframes({ to: { opacity: 0, ...(cond && { opacity: 1 }) } })",
+        "positionTry({ top: cond ? '1px' : '2px' })",
+        "viewTransition({ old: { opacity: cond ? 0 : 1 } })",
+    ] {
+        let name = call.split('(').next().unwrap();
+        let source =
+            format!("import {{ {name} }} from '@panda/css';\nexport const value = {call};\n");
+
+        assert_eq!(transform("src/kf.ts", &source).code, source);
+    }
+}
+
+#[test]
 fn removes_a_fully_inlined_keyframes_import() {
     let source = indoc! {r#"
         import { keyframes } from '@panda/css';

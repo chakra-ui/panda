@@ -25,7 +25,7 @@ pub(crate) fn rewrite_for_specialized_cva_call(
     usage: RecipeUsage,
 ) -> Option<Rewrite> {
     let definition = args.first().and_then(|arg| arg.as_ref())?;
-    if !is_static_style_literal(definition) {
+    if !is_static_style_literal(definition) || has_conditional_variants(definition) {
         return None;
     }
     let recipe = if is_recipe_config(definition) {
@@ -88,7 +88,7 @@ pub(crate) fn rewrite_for_specialized_sva_call(
     usage: RecipeUsage,
 ) -> Option<Rewrite> {
     let definition = args.first().and_then(|arg| arg.as_ref())?;
-    if !is_static_slot_config(definition) {
+    if !is_static_slot_config(definition) || definition.has_conditional() {
         return None;
     }
     let recipe = SlotRecipe::from_literal(definition)?;
@@ -562,6 +562,19 @@ fn print_class_fragments(fragments: &[ClassFragment]) -> ClassFragmentsPrint {
             needs_cx: true,
         },
     }
+}
+
+fn has_conditional_variants(definition: &Literal) -> bool {
+    let Literal::Object(entries) = definition else {
+        return false;
+    };
+    is_recipe_config(definition)
+        && entries.iter().any(|(key, value)| {
+            matches!(
+                key.as_str(),
+                "variants" | "compoundVariants" | "defaultVariants"
+            ) && value.has_conditional()
+        })
 }
 
 fn is_static_slot_config(definition: &Literal) -> bool {

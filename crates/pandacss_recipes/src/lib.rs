@@ -201,7 +201,11 @@ impl SlotRecipe {
 
         for (key, value) in entries {
             match key.as_str() {
-                "slots" => slots = parse_string_array_owned(value),
+                "slots" => {
+                    let mut seen = FxHashSet::default();
+                    slots = parse_string_array_owned(value);
+                    slots.retain(|slot| seen.insert(slot.clone()));
+                }
                 "className" => {
                     if let Literal::String(value) = value
                         && !value.is_empty()
@@ -314,10 +318,24 @@ impl SlotRecipe {
 // === Parsing Helpers ===
 
 fn object_entries_owned(literal: Literal) -> Option<Vec<(String, Literal)>> {
-    if let Literal::Object(entries) = literal {
-        Some(entries)
-    } else {
-        None
+    match literal {
+        Literal::Object(entries) => Some(entries),
+        Literal::Conditional(_) => {
+            let mut entries = Vec::new();
+            literal.combine_object_branches(&mut entries);
+            (!entries.is_empty()).then_some(entries)
+        }
+        _ => None,
+    }
+}
+
+fn array_items_owned(literal: Literal) -> Vec<Literal> {
+    match literal {
+        Literal::Array(items) => items,
+        Literal::Conditional(branches) => {
+            branches.into_iter().flat_map(array_items_owned).collect()
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -380,10 +398,7 @@ fn parse_compound_variant_entries<C>(
 
 /// Entries missing `css` drop.
 fn parse_compound_variants_owned(literal: Literal) -> Vec<CompoundVariant> {
-    let Literal::Array(items) = literal else {
-        return Vec::new();
-    };
-    items
+    array_items_owned(literal)
         .into_iter()
         .filter_map(|item| {
             let entries = object_entries_owned(item)?;
@@ -408,10 +423,7 @@ fn parse_default_variants_owned(literal: Literal) -> Vec<(String, VariantValue)>
 }
 
 fn parse_string_array_owned(literal: Literal) -> Vec<String> {
-    let Literal::Array(items) = literal else {
-        return Vec::new();
-    };
-    items
+    array_items_owned(literal)
         .into_iter()
         .filter_map(|v| match v {
             Literal::String(s) => Some(s),
@@ -446,10 +458,7 @@ fn parse_slot_variants_owned(literal: Literal) -> Vec<SlotVariantGroup> {
 }
 
 fn parse_slot_compound_variants_owned(literal: Literal) -> Vec<SlotCompoundVariant> {
-    let Literal::Array(items) = literal else {
-        return Vec::new();
-    };
-    items
+    array_items_owned(literal)
         .into_iter()
         .filter_map(|item| {
             let entries = object_entries_owned(item)?;

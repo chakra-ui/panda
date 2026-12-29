@@ -635,7 +635,7 @@ impl Project {
                     };
                     let style = match &arg {
                         Literal::Object(_) => PositionTryStyle::from_options(
-                            &arg.to_json(),
+                            &arg.with_last_branches().to_json(),
                             self.system.class_name_prefix(),
                         ),
                         Literal::String(name) => {
@@ -667,7 +667,7 @@ impl Project {
                     };
                     let style = match &arg {
                         Literal::Object(_) => ViewTransitionStyle::from_options(
-                            &arg.to_json(),
+                            &arg.with_last_branches().to_json(),
                             self.system.class_name_prefix(),
                         ),
                         Literal::String(name) => {
@@ -699,7 +699,7 @@ impl Project {
                     };
                     let arg = data.into_iter().next().flatten().unwrap();
                     let keyframe = InlineKeyframe::from_options(
-                        &arg.to_json(),
+                        &arg.with_last_branches().to_json(),
                         self.system.class_name_prefix(),
                     );
                     if keyframe.is_empty() {
