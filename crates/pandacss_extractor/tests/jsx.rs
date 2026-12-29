@@ -920,6 +920,25 @@ fn conditional_spread_colliding_with_explicit_prop_unions_all_order_independentl
 }
 
 #[test]
+fn logical_spread_keeps_the_explicit_prop_it_may_override() {
+    assert_yaml_snapshot!(
+        extract(
+            "<Box color='a' {...(cond && { color: 'b' })} />",
+            &[jsx_component("Box")],
+        )
+        .jsx[0]
+        .data,
+        @"
+    color:
+      kind: conditional
+      branches:
+        - a
+        - b
+    ",
+    );
+}
+
+#[test]
 fn non_literal_spread_is_ignored() {
     assert_yaml_snapshot!(
         extract(

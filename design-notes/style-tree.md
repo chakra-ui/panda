@@ -86,7 +86,7 @@ Maps `StyleTree` to `Option<Literal>` for encoding:
 | Open                            | `None`                                          |
 | Object static entries           | merge last-wins                                 |
 | `StyleSpread::Ternary` / `And`  | `combine_object_entry` like `spreadConditions`  |
-| `StyleSpread::OpenWithFallback` | last-wins upsert of fallback object (like And)  |
+| `StyleSpread::OpenWithFallback` | `combine_object_entry` of fallback object       |
 | `StyleSpread::Open`             | skipped for encode                              |
 | Leaves                          | 1:1 (`Token` keeps path)                        |
 
@@ -139,8 +139,8 @@ A missing StyleTree on a dynamic conditional is an extraction bug. Do not restor
      site instead of rewriting only its static parts.
    - A tree without rewrite sites uses the static or mixed `classes_for_css_args` and analyze path. Top-level open props
      may become `cx(static, css({…}))`; open spreads keep the call unchanged.
-   - Multi-argument CSS lowering wraps trees under ordered argument keys and resolves finite branch combinations
-     before encoding all arguments together. Argument keys are sorted numerically at encoding because selecting a
+   - Multi-argument CSS lowering wraps trees under ordered argument keys and resolves finite branch combinations before
+     encoding all arguments together. Argument keys are sorted numerically at encoding because selecting a
      whole-argument branch may reinsert its key. Open values and combinations above 16 leaves retain runtime calls.
    - A missing tree uses the static path only.
 

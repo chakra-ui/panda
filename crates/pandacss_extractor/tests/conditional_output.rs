@@ -531,6 +531,99 @@ fn ternary_spread_before_a_colliding_static_key_still_unions_all_values() {
     "#);
 }
 
+#[test]
+fn logical_spreads_that_set_the_same_key_keep_every_value() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        css({ ...(unk && { stroke: 'green' }), ...(!unk && { stroke: 'gray' }) });
+    "};
+    assert_yaml_snapshot!(run(src).calls[0].data, @"
+    - stroke:
+        kind: conditional
+        branches:
+          - green
+          - gray
+    ");
+}
+
+#[test]
+fn logical_and_spread_keeps_the_static_value_it_may_override() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        css({ fill: 'red', ...(unk && { fill: 'blue' }) });
+    "};
+    assert_yaml_snapshot!(run(src).calls[0].data, @"
+    - fill:
+        kind: conditional
+        branches:
+          - red
+          - blue
+    ");
+}
+
+#[test]
+fn static_value_after_a_logical_spread_is_kept() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        css({ ...(unk && { opacity: 0.1 }), opacity: 0.2 });
+    "};
+    assert_yaml_snapshot!(run(src).calls[0].data, @"
+    - opacity:
+        kind: conditional
+        branches:
+          - 0.2
+          - 0.1
+    ");
+}
+
+#[test]
+fn logical_fallback_spreads_keep_the_static_value_they_may_override() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        css({ zIndex: 1, ...(a || { zIndex: 2 }), ...(b ?? { zIndex: 3 }) });
+    "};
+    assert_yaml_snapshot!(run(src).calls[0].data, @"
+    - zIndex:
+        kind: conditional
+        branches:
+          - 1
+          - 2
+          - 3
+    ");
+}
+
+#[test]
+fn logical_spread_in_a_nested_condition_keeps_every_value() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        css({ _hover: { order: 1, ...(unk && { order: 2 }) } });
+    "};
+    assert_yaml_snapshot!(run(src).calls[0].data, @"
+    - _hover:
+        order:
+          kind: conditional
+          branches:
+            - 1
+            - 2
+    ");
+}
+
+#[test]
+fn logical_spread_around_a_ternary_keeps_every_branch() {
+    let src = indoc! {r"
+        import { css } from '@panda/css';
+        css({ fill: 'red', ...(a && (b ? { fill: 'blue' } : { fill: 'green' })) });
+    "};
+    assert_yaml_snapshot!(run(src).calls[0].data, @"
+    - fill:
+        kind: conditional
+        branches:
+          - red
+          - blue
+          - green
+    ");
+}
+
 // --- nesting ---
 
 #[test]

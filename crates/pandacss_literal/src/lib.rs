@@ -45,6 +45,22 @@ impl Literal {
         }
     }
 
+    pub fn combine_object_branches(self, entries: &mut Vec<(String, Self)>) {
+        match self {
+            Self::Object(properties) => {
+                for (key, value) in properties {
+                    Self::combine_object_entry(entries, key, value);
+                }
+            }
+            Self::Conditional(branches) => {
+                for branch in branches {
+                    branch.combine_object_branches(entries);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn combine_alternative(self, other: Self) -> Self {
         let mut branches = match self {
             Self::Conditional(existing) => existing,
@@ -316,6 +332,23 @@ impl Literal {
             Self::Bool(b) => Some(if *b { "true".into() } else { "false".into() }),
             Self::Null => Some("null".into()),
             Self::Object(_) | Self::Array(_) | Self::Conditional(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_last_branches(&self) -> Self {
+        match self {
+            Self::Conditional(branches) => {
+                branches.last().map_or(Self::Null, Self::with_last_branches)
+            }
+            Self::Object(entries) => Self::Object(
+                entries
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.with_last_branches()))
+                    .collect(),
+            ),
+            Self::Array(items) => Self::Array(items.iter().map(Self::with_last_branches).collect()),
+            value => value.clone(),
         }
     }
 

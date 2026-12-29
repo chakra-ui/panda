@@ -196,6 +196,68 @@ fn atomic_styles_returns_base_plus_variant_plus_compound() {
 }
 
 #[test]
+fn a_variant_group_set_again_in_a_conditional_spread_keeps_every_option() {
+    let parse = |spread: &str| {
+        parse_recipe(&format!(
+            "import {{ cva }} from '@panda/css'; cva({{ variants: {{ size: {{ sm: {{ margin: 1 }} }}, ...({spread}) }} }});"
+        ))
+    };
+    let logical = parse("cond && { size: { sm: { margin: 3 }, lg: { margin: 2 } } }");
+    let ternary = parse("cond ? { size: { sm: { margin: 3 }, lg: { margin: 2 } } } : {}");
+
+    assert_eq!(logical, ternary);
+    assert_yaml_snapshot!(logical.atomic_styles().collect::<Vec<_>>(), @r"
+    - kind: conditional
+      branches:
+        - margin: 1
+        - margin: 3
+    - margin: 2
+    ");
+}
+
+#[test]
+fn compound_variants_set_again_in_a_conditional_spread_keep_both_lists() {
+    let recipe = parse_recipe(
+        "import { cva } from '@panda/css'; cva({ compoundVariants: [{ size: 'sm', css: { margin: 1 } }], ...(cond && { compoundVariants: [{ size: 'sm', css: { margin: 2 } }] }) });",
+    );
+    let slot_recipe = parse_slot_recipe(
+        "import { sva } from '@panda/css'; sva({ slots: ['root'], compoundVariants: [{ size: 'sm', css: { root: { margin: 1 } } }], ...(cond && { slots: ['root', 'label'], compoundVariants: [{ size: 'sm', css: { label: { margin: 2 } } }] }) });",
+    );
+
+    assert_yaml_snapshot!(recipe.atomic_styles().collect::<Vec<_>>(), @r"
+    - margin: 1
+    - margin: 2
+    ");
+    assert_eq!(slot_recipe.slots, ["root", "label"]);
+    assert_eq!(slot_recipe.compound_variants.len(), 2);
+}
+
+#[test]
+fn a_slot_set_again_in_a_conditional_spread_keeps_both_styles() {
+    let recipe = parse_slot_recipe(
+        "import { sva } from '@panda/css'; sva({ base: { root: { margin: 1 }, ...(cond && { root: { padding: 2 } }) }, variants: { size: { sm: { root: { top: 1 } }, ...(cond && { sm: { root: { left: 2 } } }) } } });",
+    );
+    assert_yaml_snapshot!(recipe.base, @"
+    - - root
+      - kind: conditional
+        branches:
+          - margin: 1
+          - padding: 2
+    ");
+    assert_yaml_snapshot!(recipe.variants, @"
+    - name: size
+      options:
+        - key: sm
+          styles:
+            - - root
+              - kind: conditional
+                branches:
+                  - top: 1
+                  - left: 2
+    ");
+}
+
+#[test]
 fn atomic_styles_with_no_base_skips_base_entry() {
     // Just a count check — the *absence* of a base entry is the
     // assertion, not the shape of the surviving variant style.

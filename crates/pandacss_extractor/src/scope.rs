@@ -599,7 +599,9 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
 
         let arg = call.arguments.first()?.as_expression()?;
         let name = match expression_to_literal(arg, Some(self))? {
-            arg @ Literal::Object(_) => factory.ident(&arg.to_json(), self.prefix),
+            arg @ Literal::Object(_) => {
+                factory.ident(&arg.with_last_branches().to_json(), self.prefix)
+            }
             Literal::String(name) if factory.has_named_form() => {
                 pandacss_shared::position_try_named_ident(&name, self.prefix)
             }

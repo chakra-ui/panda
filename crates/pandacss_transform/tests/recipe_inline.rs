@@ -41,6 +41,56 @@ fn rewrites_inline_cva_to_a_specialized_function() {
 }
 
 #[test]
+fn a_recipe_whose_structure_depends_on_a_runtime_value_keeps_its_runtime_call() {
+    for config in [
+        "variants: { size: { sm: { fontSize: '12px' } }, ...(cond && { size: { lg: { fontSize: '16px' } } }) }",
+        "variants: { size: { sm: { fontSize: '12px' } } }, defaultVariants: { size: 'sm', ...(cond && { size: 'lg' }) }",
+    ] {
+        for (name, slots) in [("cva", ""), ("sva", "slots: ['root'], ")] {
+            let config = if name == "sva" {
+                config.replace("{ fontSize: '12px' }", "{ root: { fontSize: '12px' } }")
+            } else {
+                config.to_owned()
+            };
+            let source = format!(
+                "import {{ {name} }} from '@panda/css';\nexport const button = {name}({{ {slots}{config} }});\n"
+            );
+
+            assert_eq!(transform("src/recipes.ts", &source).code, source);
+        }
+    }
+}
+
+#[test]
+fn a_cva_variant_style_that_depends_on_a_runtime_value_keeps_its_runtime_call() {
+    for config in [
+        "variants: { size: { sm: { color: 'red', ...(cond && { color: 'blue' }) } } }",
+        "variants: { size: { sm: cond ? { color: 'red' } : { color: 'blue' } } }",
+        "variants: { size: { sm: {} } }, compoundVariants: [{ size: 'sm', css: { margin: '1px', ...(cond && { margin: '2px' }) } }]",
+    ] {
+        let source = format!(
+            "import {{ cva }} from '@panda/css';\nexport const button = cva({{ {config} }});\n"
+        );
+
+        assert_eq!(transform("src/recipes.ts", &source).code, source);
+    }
+}
+
+#[test]
+fn an_sva_style_that_depends_on_a_runtime_value_keeps_its_runtime_call() {
+    for base in [
+        "root: { margin: cond ? '1px' : '2px' }",
+        "root: { margin: '1px' }, ...(cond && { root: { margin: '2px' } })",
+    ] {
+        let source = format!(
+            "import {{ sva }} from '@panda/css';\nexport const card = sva({{ slots: ['root'], base: {{ {base} }} }});\n"
+        );
+
+        assert_eq!(transform("src/recipes.ts", &source).code, source);
+    }
+}
+
+#[test]
 fn rewrites_inline_sva_to_a_specialized_function() {
     let source = indoc! {r#"
         import { sva } from '@panda/css';
