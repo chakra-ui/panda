@@ -55,8 +55,8 @@ pub enum StyleTree {
 
 `StyleSpread` uses the same split. `Open { span, kind }` represents an opaque spread (`kind: Spread`) or a member Panda
 can't key, such as a computed property, method, or accessor (`kind: Property`). Its span tells one `{...props}` from
-another in the partial fold. `OpenWithFallback { fallback }` represents dynamic `...(a || b)` and `...(a ?? b)`.
-Transform bails on both; encode merges a known fallback with last-write-wins behavior.
+another in the partial fold. `OpenWithFallback { fallback, overridden }` represents dynamic `...(a || b)` and
+`...(a ?? b)`. Transform bails on both; encode combines a known fallback with the values set elsewhere.
 
 Static inline object spreads merge into `entries` and do not consume a `StyleSpread` slot. JSX spread planning skips
 them only when every source key is an extractable style prop; runtime-bearing or opaque spreads still bail.
@@ -89,6 +89,27 @@ Maps `StyleTree` to `Option<Literal>` for encoding:
 | `StyleSpread::OpenWithFallback` | `combine_object_entry` of fallback object       |
 | `StyleSpread::Open`             | skipped for encode                              |
 | Leaves                          | 1:1 (`Token` keeps path)                        |
+
+### Whole-argument values
+
+`keyframes()`, `positionTry()` and `viewTransition()` hash their whole argument, so per-property alternatives aren't
+enough. `runtime_literals` lists every object the argument can be, and `data[0]` becomes a `Conditional` of whole
+objects. Each one gets its own name and CSS.
+
+- The same condition written twice gives the same answer, so `from: open ? 0 : 1, to: open ? 1 : 0` has two versions,
+  not four. Conditions that call a function are treated as independent.
+- `cond && value` has a `false` and a `null` version, since an optional prop can be `undefined`. A comparison or `!cond`
+  only has `false`.
+- A version that includes an unknown value has no known name, so it gets no CSS.
+- Only the first 64 versions get CSS.
+
+A template with a conditional part is expanded the same way, one string per combination.
+
+### Recipe configs
+
+The projected `Literal` can't tell `...(ok && { base })` from `base`, so transform checks the tree with
+`recipe_config_depends_on_condition` and leaves the `cva()` or `sva()` call at runtime. The one exception is a condition
+inside a `cva` `base`, which lowers to a ternary.
 
 ## Lower API
 

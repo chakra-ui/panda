@@ -134,9 +134,9 @@ impl LowerTarget<'_> {
 
 use pandacss_extractor::style_tree_has_open_local_value;
 pub(crate) use pandacss_extractor::{
-    has_nested_spread_branches, style_tree_has_open_spread, style_tree_has_open_value,
-    style_tree_has_rewrite_sites, style_tree_has_runtime_branch, style_tree_has_value_and,
-    style_tree_is_open, style_tree_object_entry,
+    has_nested_spread_branches, style_tree_depends_on_condition, style_tree_has_open_spread,
+    style_tree_has_open_value, style_tree_has_rewrite_sites, style_tree_has_runtime_branch,
+    style_tree_has_value_and, style_tree_is_open, style_tree_object_entry,
 };
 
 #[must_use]

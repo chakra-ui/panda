@@ -71,6 +71,7 @@ keyframes({…})
   → Project IR (name + stops Literal), keyed by (file, span)
   → transform rewrites static calls to the name literal (dead import cleanup)
   → dynamic calls keep the codegen runtime factory
+  → a call that depends on a condition stays at runtime too, and every version gets CSS
   → panda lib: BuildInfo.keyframes (+ per-module indices) for hydrate
   → StylesheetInput.inline_keyframes → merged with theme.keyframes → serialize_keyframes (tokens layer)
 ```

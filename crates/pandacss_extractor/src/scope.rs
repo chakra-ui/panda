@@ -34,9 +34,11 @@ use crate::matcher::{MatchCategory, MatchedImport, Matchers};
 use crate::pure_fn::{
     OwnedPureFn, apply_pure_fn, fold_call_args, lower_callable_expr, lower_function,
 };
+use crate::runtime_literals::runtime_literals;
 use crate::style_tree::{
-    StyleTree, expression_to_style_tree, literal_to_style_tree, project_literal,
-    style_tree_has_open_value, style_tree_has_runtime_branch,
+    StyleTree, expression_to_style_tree, into_project_literal, literal_to_style_tree,
+    project_literal, style_tree_depends_on_condition, style_tree_has_open_value,
+    style_tree_has_runtime_branch,
 };
 use crate::{
     ImportBindingFacts, ImportRecord, ImportSpecifierKind, ImportedRecipeFold,
@@ -585,6 +587,14 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
         &self,
         call: &CallExpression<'_>,
     ) -> Option<Literal> {
+        self.resolve_css_value_factory_style_tree(call)
+            .and_then(into_project_literal)
+    }
+
+    pub(crate) fn resolve_css_value_factory_style_tree(
+        &self,
+        call: &CallExpression<'_>,
+    ) -> Option<StyleTree> {
         let Expression::Identifier(ident) = &call.callee else {
             return None;
         };
@@ -598,16 +608,31 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
         }
 
         let arg = call.arguments.first()?.as_expression()?;
-        let name = match expression_to_literal(arg, Some(self))? {
-            arg @ Literal::Object(_) => {
-                factory.ident(&arg.with_last_branches().to_json(), self.prefix)
+        let arg = expression_to_style_tree(arg, Some(self))?;
+        let names = runtime_literals(&arg, Some(self.source_text()))
+            .into_iter()
+            .filter_map(|value| match value {
+                Literal::Object(_) => Some(factory.ident(&value.to_json(), self.prefix)),
+                Literal::String(name) if factory.has_named_form() => Some(
+                    pandacss_shared::position_try_named_ident(&name, self.prefix),
+                ),
+                _ => None,
+            })
+            .map(Literal::String)
+            .collect::<Vec<_>>();
+        let name = literal_to_style_tree(Literal::from_alternatives(names)?);
+        Some(if style_tree_depends_on_condition(&arg) {
+            StyleTree::OpenWithFallback {
+                span: crate::span_from_oxc(call.span),
+                fallback: Box::new(name),
             }
-            Literal::String(name) if factory.has_named_form() => {
-                pandacss_shared::position_try_named_ident(&name, self.prefix)
-            }
-            _ => return None,
-        };
-        Some(Literal::String(name))
+        } else {
+            name
+        })
+    }
+
+    pub(crate) fn source_text(&self) -> &str {
+        self.semantic.source_text()
     }
 
     pub(crate) fn resolved_token_call_path(&self, call: &CallExpression<'_>) -> Option<String> {
@@ -1066,11 +1091,30 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
             .recipe_call_props(call)
             .and_then(|props| (resolve.borrow_mut())(&recipe.factory, &recipe.config, &props));
         let Some(styles) = styles else {
-            self.report_dynamic_imported_raw(call, object.name.as_str());
+            if !recipe.stays_at_runtime {
+                self.report_dynamic_imported_raw(call, object.name.as_str());
+            }
             return None;
         };
-        self.push_imported_recipe_fold(call, ImportedRecipeFoldKind::Raw(styles.clone()));
+        if !recipe.stays_at_runtime {
+            self.push_imported_recipe_fold(call, ImportedRecipeFoldKind::Raw(styles.clone()));
+        }
         Some(styles)
+    }
+
+    pub(crate) fn resolve_conditional_imported_raw_style_tree(
+        &self,
+        call: &CallExpression<'_>,
+    ) -> Option<StyleTree> {
+        let (object, path) = flatten_static_member_path(&call.callee)?;
+        if path.as_slice() != ["raw"] || !self.imported_recipe(object)?.stays_at_runtime {
+            return None;
+        }
+        self.resolve_imported_recipe_raw_call(call)
+            .map(|styles| StyleTree::OpenWithFallback {
+                span: crate::span_from_oxc(call.span),
+                fallback: Box::new(literal_to_style_tree(styles)),
+            })
     }
 
     /// Record a plain `button(props)` call where `button` is an imported inline
@@ -1085,7 +1129,7 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
         let Some(recipe) = self.imported_recipe(callee) else {
             return;
         };
-        if recipe.factory != "cva" && recipe.factory != "sva" {
+        if recipe.depends_on_condition || (recipe.factory != "cva" && recipe.factory != "sva") {
             return;
         }
         let Some(props) = self.recipe_call_props(call) else {

@@ -27,12 +27,35 @@ fn an_object_that_depends_on_a_runtime_value_keeps_its_runtime_call() {
     for call in [
         "keyframes({ to: { opacity: cond ? 0 : 1 } })",
         "keyframes({ to: { opacity: 0, ...(cond && { opacity: 1 }) } })",
+        "keyframes({ from: { opacity: 0 }, ...(cond && { to: { opacity: 1 } }) })",
+        "keyframes({ to: { opacity: cond ? 1 : unknown } })",
+        "keyframes({ ...frames })",
+        "keyframes({ to: { opacity: props.x } })",
+        "positionTry({ top: props.x })",
+        "viewTransition({ old: { opacity: props.x } })",
+        "keyframes(cond ? { to: { opacity: 0 } } : { to: { opacity: 1 } })",
         "positionTry({ top: cond ? '1px' : '2px' })",
         "viewTransition({ old: { opacity: cond ? 0 : 1 } })",
     ] {
         let name = call.split('(').next().unwrap();
         let source =
             format!("import {{ {name} }} from '@panda/css';\nexport const value = {call};\n");
+
+        assert_eq!(transform("src/kf.ts", &source).code, source);
+    }
+}
+
+#[test]
+fn css_keeps_its_runtime_call_when_its_keyframes_depend_on_a_condition() {
+    for style in [
+        "animationName: keyframes({ to: { opacity: cond ? 0 : 1 } })",
+        "animationName: keyframes({ ...frames })",
+        "animationName: keyframes({ to: { opacity: props.x } })",
+        "animation: `${keyframes({ to: { opacity: cond ? 0 : 1 } })} 1s`",
+    ] {
+        let source = format!(
+            "import {{ css, keyframes }} from '@panda/css';\nexport const value = css({{ {style} }});\n"
+        );
 
         assert_eq!(transform("src/kf.ts", &source).code, source);
     }

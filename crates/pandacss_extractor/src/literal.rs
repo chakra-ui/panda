@@ -450,21 +450,43 @@ fn eval_conditional(
     pandacss_literal::merge_optional_branches(Some(consequent), Some(alternate))
 }
 
+const MAX_TEMPLATE_VALUES: usize = 64;
+
 pub(crate) fn template_literal_to_literal(
     t: &TemplateLiteral<'_>,
     resolver: Option<&Resolver<'_, '_>>,
 ) -> Option<Literal> {
-    let mut out = String::new();
+    let mut outputs = vec![String::new()];
     for (i, expr) in t.expressions.iter().enumerate() {
-        let quasi = t.quasis.get(i)?;
-        out.push_str(quasi.value.cooked.as_ref()?.as_str());
+        let quasi = t.quasis.get(i)?.value.cooked.as_ref()?.as_str();
         let value = expression_to_literal(expr, resolver)?;
-        let stringified = value.to_loose_string()?;
-        out.push_str(&stringified);
+        let parts = value
+            .runtime_values()
+            .into_iter()
+            .map(Literal::to_loose_string)
+            .collect::<Option<Vec<_>>>()?;
+        if outputs.len() * parts.len() > MAX_TEMPLATE_VALUES {
+            return None;
+        }
+        outputs = outputs
+            .iter()
+            .flat_map(|output| {
+                parts
+                    .iter()
+                    .map(move |part| format!("{output}{quasi}{part}"))
+            })
+            .collect();
     }
-    let tail = t.quasis.last()?;
-    out.push_str(tail.value.cooked.as_ref()?.as_str());
-    Some(Literal::String(
-        sanitize_style_value(&out).trim().to_owned(),
-    ))
+    let tail = t.quasis.last()?.value.cooked.as_ref()?.as_str();
+    let mut values: Vec<Literal> = Vec::with_capacity(outputs.len());
+    for output in outputs {
+        let text = sanitize_style_value(&format!("{output}{tail}"))
+            .trim()
+            .to_owned();
+        let value = Literal::String(text);
+        if !values.contains(&value) {
+            values.push(value);
+        }
+    }
+    Literal::from_alternatives(values)
 }

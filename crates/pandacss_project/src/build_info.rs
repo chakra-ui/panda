@@ -455,11 +455,11 @@ fn atom_from_build(build: &BuildAtom, strings: &[String]) -> Option<Atom> {
     reason = "a project never holds u32::MAX view transitions"
 )]
 fn collect_build_view_transitions<'a>(
-    view_transitions: &'a BTreeMap<super::RecipeKey, ViewTransitionStyle>,
+    view_transitions: &'a BTreeMap<super::RecipeKey, Vec<ViewTransitionStyle>>,
     interner: &mut Interner,
 ) -> (Vec<BuildViewTransition>, FxHashMap<&'a str, Vec<u32>>) {
     let mut by_class = BTreeMap::<String, &ViewTransitionStyle>::new();
-    for style in view_transitions.values() {
+    for style in view_transitions.values().flatten() {
         by_class.entry(style.class_name.clone()).or_insert(style);
     }
     let list: Vec<&ViewTransitionStyle> = by_class.into_values().collect();
@@ -469,7 +469,10 @@ fn collect_build_view_transitions<'a>(
         .map(|(i, style)| (style.class_name.as_str(), i as u32))
         .collect();
     let mut file_indices: FxHashMap<&str, Vec<u32>> = FxHashMap::default();
-    for (key, style) in view_transitions {
+    for (key, style) in view_transitions
+        .iter()
+        .flat_map(|(key, items)| items.iter().map(move |item| (key, item)))
+    {
         let Some(&idx) = index.get(style.class_name.as_str()) else {
             continue;
         };
@@ -497,11 +500,11 @@ fn collect_build_view_transitions<'a>(
     reason = "a project never holds u32::MAX position-try bags"
 )]
 fn collect_build_position_try<'a>(
-    position_try: &'a BTreeMap<super::RecipeKey, PositionTryStyle>,
+    position_try: &'a BTreeMap<super::RecipeKey, Vec<PositionTryStyle>>,
     interner: &mut Interner,
 ) -> (Vec<BuildPositionTry>, FxHashMap<&'a str, Vec<u32>>) {
     let mut by_ident = BTreeMap::<String, &PositionTryStyle>::new();
-    for style in position_try.values() {
+    for style in position_try.values().flatten() {
         by_ident.entry(style.ident.clone()).or_insert(style);
     }
     let list: Vec<&PositionTryStyle> = by_ident.into_values().collect();
@@ -511,7 +514,10 @@ fn collect_build_position_try<'a>(
         .map(|(i, style)| (style.ident.as_str(), i as u32))
         .collect();
     let mut file_indices: FxHashMap<&str, Vec<u32>> = FxHashMap::default();
-    for (key, style) in position_try {
+    for (key, style) in position_try
+        .iter()
+        .flat_map(|(key, items)| items.iter().map(move |item| (key, item)))
+    {
         let Some(&idx) = index.get(style.ident.as_str()) else {
             continue;
         };
@@ -536,11 +542,11 @@ fn collect_build_position_try<'a>(
     reason = "a project never holds u32::MAX inline keyframes"
 )]
 fn collect_build_keyframes<'a>(
-    keyframes: &'a BTreeMap<super::RecipeKey, InlineKeyframe>,
+    keyframes: &'a BTreeMap<super::RecipeKey, Vec<InlineKeyframe>>,
     interner: &mut Interner,
 ) -> (Vec<BuildKeyframe>, FxHashMap<&'a str, Vec<u32>>) {
     let mut by_name = BTreeMap::<String, &InlineKeyframe>::new();
-    for keyframe in keyframes.values() {
+    for keyframe in keyframes.values().flatten() {
         by_name.entry(keyframe.name.clone()).or_insert(keyframe);
     }
     let list: Vec<&InlineKeyframe> = by_name.into_values().collect();
@@ -550,7 +556,10 @@ fn collect_build_keyframes<'a>(
         .map(|(i, keyframe)| (keyframe.name.as_str(), i as u32))
         .collect();
     let mut file_indices: FxHashMap<&str, Vec<u32>> = FxHashMap::default();
-    for (key, keyframe) in keyframes {
+    for (key, keyframe) in keyframes
+        .iter()
+        .flat_map(|(key, items)| items.iter().map(move |item| (key, item)))
+    {
         let Some(&idx) = index.get(keyframe.name.as_str()) else {
             continue;
         };

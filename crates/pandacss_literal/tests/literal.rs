@@ -45,16 +45,3 @@ fn object_updates_replace_in_place_and_conditionals_accumulate() {
         )]
     );
 }
-
-#[test]
-fn with_last_branches_resolves_nested_conditionals() {
-    let value = Literal::Object(vec![(
-        "opacity".into(),
-        Literal::Conditional(vec![Literal::Number(0.0), Literal::Number(1.0)]),
-    )]);
-
-    assert_eq!(
-        value.with_last_branches().to_json(),
-        serde_json::json!({ "opacity": 1 })
-    );
-}
