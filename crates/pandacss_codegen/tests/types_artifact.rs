@@ -467,7 +467,7 @@ fn emits_ts_source_types() {
     );
     assert!(system.contains("  borderTopStyle: CssLineStyle"));
     assert!(system.contains("  borderStyle: CssLineStyleOpen"));
-    assert!(system.contains("  columnRuleStyle: CssLineStyleOpen"));
+    assert!(system.contains("  columnRuleStyle: CssLineStyle\n"));
     assert!(system.contains("  backgroundRepeat: CssRepeatStyle"));
     assert!(system.contains("  maskRepeat: CssRepeatStyle"));
     assert!(system.contains("  fontStretch: CssFontStretch"));
@@ -1239,5 +1239,21 @@ fn baseline_source_and_dynamic_range_limit_are_typed_style_properties() {
     insta::assert_snapshot!(lines("dynamicRangeLimit"), @r#"
     dynamicRangeLimit: CssGlobals | "constrained" | "no-limit" | "standard" | (string & {})
     dynamicRangeLimit?: ConditionalValue<PropertyValueMap["dynamicRangeLimit"]>
+    "#);
+}
+
+#[test]
+fn text_decoration_inset_is_a_typed_style_property() {
+    let system = system_types(&input());
+    let lines = system
+        .lines()
+        .filter(|line| line.contains("textDecorationInset"))
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    insta::assert_snapshot!(lines, @r#"
+    textDecorationInset: CssLength
+    textDecorationInset?: ConditionalValue<PropertyValueMap["textDecorationInset"]>
     "#);
 }

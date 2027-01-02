@@ -56,4 +56,5 @@ fn corner_shape_is_a_css_property() {
 fn shipped_newer_properties_are_css_properties() {
     assert!(is_css_property("baselineSource"));
     assert!(is_css_property("dynamicRangeLimit"));
+    assert!(is_css_property("textDecorationInset"));
 }

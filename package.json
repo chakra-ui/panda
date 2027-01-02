@@ -34,6 +34,7 @@
     "release:prepare": "pnpm --filter @pandacss/compiler exec napi pre-publish --npm-dir npm --no-gh-release",
     "release:verify": "node scripts/verify-release-artifacts.mjs",
     "release-dev": "changeset version --snapshot dev && changeset publish --tag dev",
+    "sync:css": "python3 crates/pandacss_codegen/scripts/sync_css_properties.py --write && python3 crates/pandacss_codegen/scripts/sync_strict_props.py --write && cargo fmt -p pandacss_codegen",
     "check-docs-links": "tsx website/scripts/check-docs-links.ts"
   },
   "keywords": [],
@@ -60,6 +61,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@mdn/browser-compat-data": "8.1.14",
     "@types/eslint": "9.6.1",
     "@types/node": "24.10.15",
     "@typescript-eslint/eslint-plugin": "8.69.0",

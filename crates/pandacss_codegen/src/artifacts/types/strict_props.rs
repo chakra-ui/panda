@@ -1,5 +1,5 @@
 //! Native CSS property value shapes for `PropertyValueMap` entries, sourced
-//! from csstype@3.2.3's `index.d.ts`. Keyword unions cover the v1
+//! from csstype@3.2.4's `index.d.ts`. Keyword unions cover the v1
 //! `strictPropertyList`; composite kinds (`Length`, `Color`, …) cover native
 //! length/color autocomplete on `SystemProperties`.
 //!
@@ -141,7 +141,7 @@ pub(crate) const PROPERTY_VALUES: &[PropertyValueEntry] = &[
     PropertyValueEntry { name: "colorScheme", kind: PropertyValueKind::Keywords { keywords: &["dark", "light", "normal"], open: true } },
     PropertyValueEntry { name: "columnGap", kind: PropertyValueKind::Length },
     PropertyValueEntry { name: "columnRuleColor", kind: PropertyValueKind::Color },
-    PropertyValueEntry { name: "columnRuleStyle", kind: PropertyValueKind::LineStyle { open: true } },
+    PropertyValueEntry { name: "columnRuleStyle", kind: PropertyValueKind::LineStyle { open: false } },
     PropertyValueEntry { name: "columnRuleWidth", kind: PropertyValueKind::LineWidth },
     PropertyValueEntry { name: "columnWidth", kind: PropertyValueKind::Length },
     PropertyValueEntry { name: "contain", kind: PropertyValueKind::Keywords { keywords: &["content", "inline-size", "layout", "none", "paint", "size", "strict", "style"], open: true } },
@@ -315,6 +315,7 @@ pub(crate) const PROPERTY_VALUES: &[PropertyValueEntry] = &[
     PropertyValueEntry { name: "textBox", kind: PropertyValueKind::Keywords { keywords: &["auto", "cap", "ex", "ideographic", "ideographic-ink", "none", "normal", "text", "trim-both", "trim-end", "trim-start"], open: true } },
     PropertyValueEntry { name: "textBoxEdge", kind: PropertyValueKind::Keywords { keywords: &["auto", "cap", "ex", "ideographic", "ideographic-ink", "text"], open: true } },
     PropertyValueEntry { name: "textDecorationColor", kind: PropertyValueKind::Color },
+    PropertyValueEntry { name: "textDecorationInset", kind: PropertyValueKind::Length },
     PropertyValueEntry { name: "textDecorationLine", kind: PropertyValueKind::Keywords { keywords: &["blink", "grammar-error", "line-through", "none", "overline", "spelling-error", "underline"], open: true } },
     PropertyValueEntry { name: "textDecorationSkip", kind: PropertyValueKind::Keywords { keywords: &["box-decoration", "edges", "leading-spaces", "none", "objects", "spaces", "trailing-spaces"], open: true } },
     PropertyValueEntry { name: "textDecorationSkipInk", kind: PropertyValueKind::Keywords { keywords: &["all", "auto", "none"], open: false } },

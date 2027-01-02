@@ -16,9 +16,11 @@ describe('css', () => {
   })
 
   test('newer CSS properties', () => {
-    const className = css({ baselineSource: 'last', dynamicRangeLimit: 'standard' })
+    const className = css({ baselineSource: 'last', dynamicRangeLimit: 'standard', textDecorationInset: 'auto' })
 
-    expect(className).toMatchInlineSnapshot(`"baseline-source_last dynamic-range-limit_standard"`)
+    expect(className).toMatchInlineSnapshot(
+      `"baseline-source_last dynamic-range-limit_standard text-decoration-inset_auto"`,
+    )
   })
 
   test('token value', () => {

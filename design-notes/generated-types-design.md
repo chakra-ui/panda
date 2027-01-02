@@ -266,6 +266,10 @@ export interface SystemProperties extends CssProperties {
 }
 ```
 
+Property names live in `pandacss_shared::css_properties`. `pnpm sync:css` adds names that ship in two browser engines,
+using `@mdn/browser-compat-data`, then regenerates the value suggestions. It never removes names. Each name also becomes
+a JSX style prop, so names that are element attributes are only reported.
+
 Why this shape:
 
 - **Completeness via `interface extends`.** `SystemProperties extends CssProperties` accepts _any_ CSS property (native
