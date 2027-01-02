@@ -2402,3 +2402,110 @@ fn folds_calls_on_an_imported_recipe_exported_again() {
     export const large = "color_red padding_8px fs_20px";
     "#);
 }
+
+#[test]
+fn guards_base_classes_a_variant_replaces() {
+    let source = indoc! {r"
+        import { cva } from '@panda/css';
+        const button = cva({
+          base: { color: 'red', padding: { base: '4px', md: '8px' } },
+          variants: { size: { sm: { padding: '2px' }, lg: { padding: { md: '12px' } } } },
+        });
+        export const cls = button({ size });
+    "};
+    assert_snapshot!(transform("src/button.ts", source).code, @r#"
+    import { cx as __pcx, memoRecipe as __pm } from '@pandacss-internal/css';
+    const button = /* @__PURE__ */ __pm((p = {}) => { p ??= {}; const _p0 = p["size"], v0 = _p0 === void 0 ? void 0 : _p0; return __pcx("color_red", !{ sm: 1 }[v0] && "padding_4px md:padding_8px", { sm: "padding_2px", lg: "md:padding_12px" }[v0]); }, { size: ["sm", "lg"] });
+    export const cls = button({ size });
+    "#);
+}
+
+#[test]
+fn guards_plain_classes_a_responsive_value_replaces() {
+    let source = indoc! {r"
+        import { cva } from '@panda/css';
+        const button = cva({
+          base: { padding: '4px' },
+          variants: { size: { sm: { padding: '2px' }, lg: { padding: { md: '8px' } } } },
+        });
+        export const cls = button({ size });
+    "};
+    assert_snapshot!(transform("src/button.ts", source).code, @r#"
+    import { cx as __pcx, memoRecipe as __pm } from '@pandacss-internal/css';
+    const button = /* @__PURE__ */ __pm((p = {}) => { p ??= {}; const _p0 = p["size"], v0 = _p0 === void 0 ? void 0 : _p0; return __pcx(!{ lg: 1 }[v0] && "padding_4px", { sm: "padding_2px", lg: "md:padding_8px" }[v0]); }, { size: ["sm", "lg"] });
+    export const cls = button({ size });
+    "#);
+}
+
+#[test]
+fn guards_variant_classes_a_later_variant_or_compound_replaces() {
+    let source = indoc! {r"
+        import { cva } from '@panda/css';
+        const button = cva({
+          variants: {
+            size: { sm: { padding: { md: '8px' } }, lg: { color: 'red' } },
+            flat: { true: { padding: '0px' } },
+            tone: { red: {} },
+          },
+          compoundVariants: [{ size: 'sm', tone: 'red', css: { padding: '1px' } }],
+        });
+        export const cls = button({ size, flat, tone });
+    "};
+    assert_snapshot!(transform("src/button.ts", source).code, @r#"
+    import { cx as __pcx, memoRecipe as __pm } from '@pandacss-internal/css';
+    const button = /* @__PURE__ */ __pm((p = {}) => { p ??= {}; const _p0 = p["size"], v0 = _p0 === void 0 ? void 0 : _p0; const _p1 = p["flat"], v1 = _p1 === void 0 ? void 0 : _p1; const _p2 = p["tone"], v2 = _p2 === void 0 ? void 0 : _p2; return __pcx(!{ true: 1 }[v1] && !(v0 === 'sm' && v2 === 'red') && { sm: "md:padding_8px" }[v0], { lg: "color_red" }[v0], { true: "padding_0px" }[v1], v0 === 'sm' && v2 === 'red' && "padding_1px"); }, { size: ["sm", "lg"], flat: ["true"], tone: ["red"] }, 1);
+    export const cls = button({ size, flat, tone });
+    "#);
+}
+
+#[test]
+fn guards_a_base_value_replaced_by_a_guarded_class() {
+    let source = indoc! {r"
+        import { cva } from '@panda/css';
+        const button = cva({
+          base: { padding: { base: '4px' } },
+          variants: { flat: { true: { padding: '0px' } }, size: { lg: { padding: { md: '8px' } } } },
+        });
+        export const cls = button({ flat, size });
+    "};
+    assert_snapshot!(transform("src/button.ts", source).code, @r#"
+    import { cx as __pcx, memoRecipe as __pm } from '@pandacss-internal/css';
+    const button = /* @__PURE__ */ __pm((p = {}) => { p ??= {}; const _p0 = p["flat"], v0 = _p0 === void 0 ? void 0 : _p0; const _p1 = p["size"], v1 = _p1 === void 0 ? void 0 : _p1; return __pcx(!{ true: 1 }[v0] && "padding_4px", !{ lg: 1 }[v1] && { true: "padding_0px" }[v0], { lg: "md:padding_8px" }[v1]); }, { flat: ["true"], size: ["lg"] });
+    export const cls = button({ flat, size });
+    "#);
+}
+
+#[test]
+fn guards_nested_slot_classes_a_variant_replaces() {
+    let source = indoc! {r"
+        import { sva } from '@panda/css';
+        const card = sva({
+          slots: ['root', 'item'],
+          base: { root: { _hover: { padding: { md: '8px' } } }, item: { padding: '4px' } },
+          variants: { size: { sm: { root: { _hover: { padding: '2px' } }, item: { padding: '2px' } } } },
+        });
+        export const cls = card({ size });
+    "};
+    assert_snapshot!(transform("src/card.ts", source).code, @r#"
+    import { cx as __pcx, memoRecipe as __pm } from '@pandacss-internal/css';
+    const card = /* @__PURE__ */ __pm((p = {}) => { p ??= {}; const _p0 = p["size"], v0 = _p0 === void 0 ? void 0 : _p0; return { root: __pcx(!{ sm: 1 }[v0] && "hover:md:padding_8px", { sm: "hover:padding_2px" }[v0]), item: __pcx("padding_4px", { sm: "padding_2px" }[v0]) }; }, { size: ["sm"] });
+    export const cls = card({ size });
+    "#);
+}
+
+#[test]
+fn compatible_responsive_values_need_no_guard() {
+    for recipe in [
+        "{ base: { padding: '4px' }, variants: { size: { sm: { padding: { base: '2px', md: '8px' } } } } }",
+        "{ base: { padding: { base: '4px', md: '8px' } }, variants: { size: { sm: { padding: { md: '2px' } } } } }",
+        "{ base: { padding: { md: '8px' } }, variants: { size: { sm: { color: 'red' } } } }",
+        "{ variants: { size: { sm: { padding: { md: '8px' } }, lg: { padding: '2px' } } } }",
+    ] {
+        let source = format!(
+            "import {{ cva }} from '@panda/css';\nconst recipe = cva({recipe});\nexport const cls = recipe({{ size }});\n"
+        );
+        let output = transform("src/recipe.ts", &source);
+        assert!(output.code.contains("__pm("), "{}", output.code);
+        assert!(!output.code.contains('!'), "{}", output.code);
+    }
+}

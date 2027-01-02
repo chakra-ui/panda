@@ -20,6 +20,7 @@ mod jsx_shared;
 mod jsx_skip;
 mod plan;
 mod recipe_inline;
+mod recipe_layers;
 mod resolve;
 mod style_lower;
 

@@ -409,6 +409,16 @@ impl System {
         Some(Literal::Object(merged))
     }
 
+    #[must_use]
+    pub fn normalized_style_literal(&self, style: &Literal) -> Literal {
+        StyleNormalizer::new(
+            self.utility.as_ref(),
+            &self.breakpoints,
+            ShorthandPolicy::UserFacing,
+        )
+        .normalize(style)
+    }
+
     /// Resolve one static style object to atomic utility class names.
     #[must_use]
     pub fn class_names_for_style_literal(&self, style: &Literal) -> Option<Vec<String>> {

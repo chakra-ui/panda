@@ -5,13 +5,14 @@ use pandacss_extractor::{
     StyleTree, recipe_config_depends_on_condition, style_tree_depends_on_condition,
 };
 use pandacss_literal::Literal;
-use pandacss_recipes::{Recipe, SlotRecipe, SlotVariantOption, VariantOption, VariantValue};
+use pandacss_recipes::{Recipe, SlotRecipe, VariantValue};
 use pandacss_system::System;
 use pandacss_system::is_recipe_config;
 
 use super::helper::{CX_HELPER_LOCAL, MEMO_HELPER_LOCAL, RECIPE_HELPER_LOCAL};
 use super::js;
 use super::plan::{RecipeUsage, Rewrite, TransformHelperFacts};
+use super::recipe_layers::{ClassFragment, LayerSelector, RecipeLayer};
 use super::resolve::is_static_style_literal;
 use super::style_lower::{self, LowerTarget};
 
@@ -141,6 +142,79 @@ pub(crate) fn rewrite_for_specialized_sva_call(
     })
 }
 
+/// The base, then each variant group, then each compound.
+fn cva_layers<'a>(
+    system: &System,
+    recipe: &'a Recipe,
+    selections: &[String],
+) -> Option<Vec<RecipeLayer<'a>>> {
+    let mut layers = vec![RecipeLayer::single(
+        system,
+        LayerSelector::Base,
+        recipe.base.as_ref(),
+    )];
+    for group in &recipe.variants {
+        let selection = selection_index(selections, &group.name)?;
+        let options = group.options.iter();
+        layers.push(RecipeLayer::new(
+            system,
+            LayerSelector::Variant { selection },
+            options.map(|option| (option.key.as_str(), &option.style)),
+        ));
+    }
+    for compound in &recipe.compound_variants {
+        let condition = print_compound_condition(&compound.conditions, selections)?;
+        layers.push(RecipeLayer::compound(
+            system,
+            condition,
+            compound.class_name.as_deref(),
+            Some(&compound.css),
+        ));
+    }
+    Some(layers)
+}
+
+fn sva_slot_layers<'a>(
+    system: &System,
+    recipe: &'a SlotRecipe,
+    slot: &str,
+    selections: &[String],
+) -> Option<Vec<RecipeLayer<'a>>> {
+    let mut layers = vec![RecipeLayer::single(
+        system,
+        LayerSelector::Base,
+        slot_style(&recipe.base, slot),
+    )];
+    for group in &recipe.variants {
+        let selection = selection_index(selections, &group.name)?;
+        let options = group.options.iter();
+        layers.push(RecipeLayer::new(
+            system,
+            LayerSelector::Variant { selection },
+            options.filter_map(|option| {
+                Some((option.key.as_str(), slot_style(&option.styles, slot)?))
+            }),
+        ));
+    }
+    for compound in &recipe.compound_variants {
+        let condition = print_compound_condition(&compound.conditions, selections)?;
+        layers.push(RecipeLayer::compound(
+            system,
+            condition,
+            compound.class_name.as_deref(),
+            slot_style(&compound.css, slot),
+        ));
+    }
+    Some(layers)
+}
+
+fn slot_style<'a>(styles: &'a [(String, Literal)], slot: &str) -> Option<&'a Literal> {
+    styles
+        .iter()
+        .find(|(name, _)| name == slot)
+        .map(|(_, style)| style)
+}
+
 fn recipe_helper_facts(needs_cx: bool, attach_surface: bool, memo: bool) -> TransformHelperFacts {
     TransformHelperFacts {
         needs_cx,
@@ -243,27 +317,6 @@ fn print_variant_keys<'a>(keys: impl Iterator<Item = &'a str>) -> String {
     format!("[{}]", keys.map(js::string).collect::<Vec<_>>().join(", "))
 }
 
-struct ClassFragment {
-    code: String,
-    optional: bool,
-}
-
-impl ClassFragment {
-    fn static_value(code: String) -> Self {
-        Self {
-            code,
-            optional: false,
-        }
-    }
-
-    fn optional(code: String) -> Self {
-        Self {
-            code,
-            optional: true,
-        }
-    }
-}
-
 fn print_specialized_cva(
     system: &System,
     source: &str,
@@ -279,41 +332,27 @@ fn print_specialized_cva(
         &recipe.default_variants,
     );
     let setup = print_selection_setup(&selections, &recipe.default_variants);
+    let layers = cva_layers(system, recipe, &selections)?;
     let mut fragments = Vec::new();
 
     if let Some(base) = &recipe.base {
         let base_tree = style.and_then(|tree| style_lower::style_tree_object_entry(tree, "base"));
-        match print_recipe_base(system, source, base, base_tree) {
-            Some(base) => fragments.push(ClassFragment::static_value(base)),
-            // An empty base has no classes; any other base the encoder can't print stays on the runtime.
-            None if matches!(base, Literal::Object(entries) if entries.is_empty()) => {}
-            None => return None,
-        }
-    }
-
-    for group in &recipe.variants {
-        let index = selection_index(&selections, &group.name)?;
-        if let VariantLookupPrint::Code(lookup) =
-            print_variant_lookup(system, &group.options, index)?
-        {
-            fragments.push(ClassFragment::optional(lookup));
-        }
-    }
-
-    for compound in &recipe.compound_variants {
-        let classes = if let Some(class_name) = &compound.class_name {
-            class_name.clone()
+        if layers[0].is_replaced_by(&layers[1..]) {
+            if base.has_conditional() || base_tree.is_some_and(style_tree_depends_on_condition) {
+                return None;
+            }
+            fragments.extend(layers[0].print(system, &layers[1..])?);
         } else {
-            recipe_style_classes(system, &compound.css)?.join(" ")
-        };
-        if classes.is_empty() {
-            continue;
+            match print_recipe_base(system, source, base, base_tree) {
+                Some(base) => fragments.push(ClassFragment::static_value(base)),
+                // An empty base has no classes; any other base the encoder can't print stays on the runtime.
+                None if matches!(base, Literal::Object(entries) if entries.is_empty()) => {}
+                None => return None,
+            }
         }
-        let condition = print_compound_condition(&compound.conditions, &selections)?;
-        fragments.push(ClassFragment::optional(format!(
-            "{condition} && {}",
-            js::string(&classes)
-        )));
+    }
+    for index in 1..layers.len() {
+        fragments.extend(layers[index].print(system, &layers[index + 1..])?);
     }
 
     Some(print_specialized_function(&setup, &fragments))
@@ -333,44 +372,15 @@ fn print_specialized_sva(system: &System, recipe: &SlotRecipe) -> Option<Special
     let mut slots = Vec::with_capacity(recipe.slots.len());
 
     for slot in &recipe.slots {
-        let mut fragments = Vec::new();
-        if let Some((_, base)) = recipe.base.iter().find(|(name, _)| name == slot) {
-            let classes = recipe_style_classes(system, base)?.join(" ");
-            if !classes.is_empty() {
-                fragments.push(ClassFragment::static_value(js::string(&classes)));
-            }
-        }
+        let layers = sva_slot_layers(system, recipe, slot, &selections)?;
+        let mut fragments = layers[0].print(system, &layers[1..])?;
         if let Some(class_name) = &recipe.class_name {
             fragments.push(ClassFragment::static_value(js::string(&format!(
                 "{class_name}__{slot}"
             ))));
         }
-
-        for group in &recipe.variants {
-            let index = selection_index(&selections, &group.name)?;
-            if let VariantLookupPrint::Code(lookup) =
-                print_slot_variant_lookup(system, &group.options, slot, index)?
-            {
-                fragments.push(ClassFragment::optional(lookup));
-            }
-        }
-
-        for compound in &recipe.compound_variants {
-            let classes = if let Some(class_name) = &compound.class_name {
-                class_name.clone()
-            } else if let Some((_, style)) = compound.css.iter().find(|(name, _)| name == slot) {
-                recipe_style_classes(system, style)?.join(" ")
-            } else {
-                continue;
-            };
-            if classes.is_empty() {
-                continue;
-            }
-            let condition = print_compound_condition(&compound.conditions, &selections)?;
-            fragments.push(ClassFragment::optional(format!(
-                "{condition} && {}",
-                js::string(&classes)
-            )));
+        for index in 1..layers.len() {
+            fragments.extend(layers[index].print(system, &layers[index + 1..])?);
         }
 
         let value = print_class_fragments(&fragments);
@@ -430,72 +440,6 @@ fn print_selection_setup(selections: &[String], defaults: &[(String, VariantValu
         })
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-/// An empty style object has no classes, where `class_names_for_style_literal`
-/// reports it as unprintable and would keep the whole recipe on the runtime.
-fn recipe_style_classes(system: &System, style: &Literal) -> Option<Vec<String>> {
-    if matches!(style, Literal::Object(entries) if entries.is_empty()) {
-        return Some(Vec::new());
-    }
-    system.class_names_for_style_literal(style)
-}
-
-fn print_variant_lookup(
-    system: &System,
-    options: &[VariantOption],
-    selection: usize,
-) -> Option<VariantLookupPrint> {
-    let entries = options
-        .iter()
-        .map(|option| {
-            let classes = recipe_style_classes(system, &option.style)?.join(" ");
-            Some((!classes.is_empty()).then(|| js::field(&option.key, js::string(&classes))))
-        })
-        .collect::<Option<Vec<_>>>()?;
-    let entries = entries.into_iter().flatten().collect::<Vec<_>>();
-    if entries.is_empty() {
-        return Some(VariantLookupPrint::Empty);
-    }
-    Some(VariantLookupPrint::Code(format!(
-        "{}[v{selection}]",
-        js::object(entries)
-    )))
-}
-
-fn print_slot_variant_lookup(
-    system: &System,
-    options: &[SlotVariantOption],
-    slot: &str,
-    selection: usize,
-) -> Option<VariantLookupPrint> {
-    let entries = options
-        .iter()
-        .filter_map(|option| {
-            option
-                .styles
-                .iter()
-                .find(|(name, _)| name == slot)
-                .map(|(_, style)| (option, style))
-        })
-        .map(|(option, style)| {
-            let classes = recipe_style_classes(system, style)?.join(" ");
-            Some((!classes.is_empty()).then(|| js::field(&option.key, js::string(&classes))))
-        })
-        .collect::<Option<Vec<_>>>()?;
-    let entries = entries.into_iter().flatten().collect::<Vec<_>>();
-    if entries.is_empty() {
-        return Some(VariantLookupPrint::Empty);
-    }
-    Some(VariantLookupPrint::Code(format!(
-        "{}[v{selection}]",
-        js::object(entries)
-    )))
-}
-
-enum VariantLookupPrint {
-    Empty,
-    Code(String),
 }
 
 fn print_compound_condition(

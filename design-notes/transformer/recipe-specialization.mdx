@@ -837,6 +837,9 @@ recipe.raw({ emphasis: 'loud', tone: 'danger' })
 Those calls can produce different winning raw `color` values. The class path can also be order-sensitive when variant
 branches emit conflicting atomic properties and `__pcx` resolves the conflict.
 
+A class only replaces one with the same conditions, so a variant's `padding_2` can't clear the base's `md:padding_8`. The
+compiler guards those classes with the layers that replace them: `!{ sm: 1 }[v0] && "md:padding_8"`.
+
 A fixed lowering such as this is only valid when the compiler proves the groups cannot conflict:
 
 ```js
