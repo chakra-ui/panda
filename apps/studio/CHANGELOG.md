@@ -1,5 +1,28 @@
 # studio
 
+## 2.0.12
+
+### Patch Changes
+
+- Updated dependencies [b6d3277]
+- Updated dependencies [e62af23]
+- Updated dependencies [e62af23]
+- Updated dependencies [4a98a3e]
+- Updated dependencies [5a53028]
+- Updated dependencies [f51aa50]
+- Updated dependencies [ced1fad]
+- Updated dependencies [2aabb63]
+- Updated dependencies [ee8e35c]
+- Updated dependencies [d783928]
+- Updated dependencies [72c170b]
+- Updated dependencies [edc5643]
+- Updated dependencies [2cdffa1]
+  - @pandacss/compiler-wasm@2.9.0
+  - @pandacss/preset-base@2.9.0
+  - @pandacss/config@2.9.0
+  - @pandacss/compiler-shared@2.9.0
+  - @pandacss/preset-panda@2.9.0
+
 ## 2.0.11
 
 ### Patch Changes

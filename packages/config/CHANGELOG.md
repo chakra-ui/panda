@@ -1,5 +1,17 @@
 # @pandacss/config
 
+## 2.9.0
+
+### Patch Changes
+
+- 2cdffa1: Stop showing `panda_call_unextractable` warnings for code you didn't write. With `transform: true` and a
+  `designSystem`, Panda no longer checks the design system's generated files, such as `cva.js` and `sva.js`. You still
+  get warnings for your own code and the design system's components.
+- Updated dependencies [5a53028]
+- Updated dependencies [edc5643]
+  - @pandacss/types@2.9.0
+  - @pandacss/compiler-shared@2.9.0
+
 ## 2.8.0
 
 ### Patch Changes

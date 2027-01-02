@@ -1,5 +1,14 @@
 # website
 
+## 1.0.13
+
+### Patch Changes
+
+- Updated dependencies [2aabb63]
+  - @pandacss/preset-base@2.9.0
+  - @pandacss/preset-panda@2.9.0
+  - @pandacss/preset-typography@2.9.0
+
 ## 1.0.12
 
 ### Patch Changes
