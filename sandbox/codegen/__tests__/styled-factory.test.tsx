@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { Box, Stack, styled } from '../styled-system/jsx'
 import { render } from '@testing-library/react'
 import { buttonWithCompoundVariants } from '../styled-system/recipes'
+import type { SystemStyleObject } from '../styled-system/types'
 import React from 'react'
 
 describe('styled factory with an inline recipe', () => {
@@ -426,6 +427,33 @@ describe('styled elements and patterns', () => {
       </div>
     `,
     )
+  })
+
+  test('css prop accepts what css() accepts', () => {
+    const layers = (on: boolean, extra?: SystemStyleObject | null) => (
+      <>
+        <styled.div css={[{ color: 'blue.300' }, on && { color: 'green.300' }, [extra, null, undefined]]} />
+        <Stack css={on && { color: 'green.300' }} />
+      </>
+    )
+
+    expect(render(layers(true, { margin: '2' })).container.innerHTML).toMatchInlineSnapshot(
+      `"<div class="c_green.300 m_2"></div><div class="d_flex flex-d_column gap_8px c_green.300"></div>"`,
+    )
+    expect(render(layers(false)).container.innerHTML).toMatchInlineSnapshot(
+      `"<div class="c_blue.300"></div><div class="d_flex flex-d_column gap_8px"></div>"`,
+    )
+  })
+
+  test('css prop rejects values that are not styles', () => {
+    const _invalid = [
+      // @ts-expect-error `true` is not a style
+      <styled.div key="1" css={[{ color: 'blue.300' }, true]} />,
+      // @ts-expect-error a string is not a style
+      <styled.div key="2" css="blue" />,
+      // @ts-expect-error `colr` is not a property
+      <styled.div key="3" css={[{ colr: 'blue.300' }]} />,
+    ]
   })
 })
 
