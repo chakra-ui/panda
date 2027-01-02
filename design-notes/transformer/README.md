@@ -1161,6 +1161,13 @@ properties can share a call, but residual objects from different arguments remai
 strings can be hoisted ahead of runtime expressions. Conditional reads remain in their original sequence, even when both
 arms yield the same classes. Their source spans remain live for import analysis and source maps.
 
+JSX styles and single-argument `css()` calls lower each condition separately and join the results. Joining is only valid
+when no condition overrides another, so lowering compares the merged style objects behind each one: two different values
+at the same path conflict, and so does a value at a path above another, since `padding: '3px'` replaces all of
+`padding: { md: '2px' }`. Multi-argument `css()` calls apply the same path rule on top of their canonical keys.
+Overlapping conditions use combined branch lowering with the same 16-leaf bound, and past it they stay at runtime. A
+branch that still has a condition inside it also stays at runtime, because flattening it would drop that condition.
+
 Property-level `&&` remains a runtime property because its falsy value need not be `false`. Whole-object logical
 arguments can be lowered because falsy arguments add no styles. Unresolved branches and unsupported normalization fail
 closed rather than being interpreted as empty CSS. Proven empty objects lower to an empty class string.

@@ -99,3 +99,19 @@ fn conditional_first_css_argument_lowers_with_the_static_second_argument() {
         "const cls = (state.ready ? \"c_red\" : \"c_blue\") + \" \" + \"p_4px\";"
     );
 }
+
+#[test]
+fn later_css_argument_replaces_a_responsive_value() {
+    let output = transform_css(
+        "import { css } from '@panda/css'; export const cls = css(a && { padding: { md: '2px' } }, b && { padding: '3px' });",
+    );
+    assert_snapshot!(output.code, @r#" export const cls = a ? (b ? "p_3px" : "md:p_2px") : b ? "p_3px" : "";"#);
+}
+
+#[test]
+fn branches_with_different_keys_stay_independent_of_their_siblings() {
+    let output = transform_css(
+        "import { css } from '@panda/css'; export const cls = css({ _hover: a ? { color: 'red' } : { width: '1px' } }, b && { _hover: { padding: '3px' } });",
+    );
+    assert_snapshot!(output.code, @r#" export const cls = (a ? "hover:c_red" : "hover:w_1px") + (b ? " hover:p_3px" : "");"#);
+}

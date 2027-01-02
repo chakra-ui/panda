@@ -1,12 +1,10 @@
 //! Resolve static style literals to atomic class name strings.
 
-use pandacss_encoder::{Atom, Encoder, compare_atoms_by_emit_order};
 use pandacss_extractor::{
     CallFacts, ExpressionKind, ExtractedCall, ObjectLiteralContext, StyleTree,
 };
 use pandacss_literal::Literal;
 use pandacss_shared::{CssFactory, FIRST_THAT_WORKS_MIN_MEMBERS, format_first_that_works};
-use pandacss_utility::ShorthandPolicy;
 
 use pandacss_system::PatternTransformFn;
 use pandacss_system::System;
@@ -43,30 +41,7 @@ pub(crate) fn classes_for_css_args(
     if empty_css_arg(&style) {
         return Some(Vec::new());
     }
-    let mut encoder = Encoder::with_conditions(system.conditions().clone());
-    encode_css_arg(system, &mut encoder, &style);
-    // The runtime names these classes differently; leave the call to it.
-    if encoder.has_nested_properties() {
-        return None;
-    }
-    let mut atoms: Vec<Atom> = encoder.into_atoms().into_iter().collect();
-
-    if atoms.is_empty() {
-        return None;
-    }
-
-    atoms.sort_by(compare_atoms_by_emit_order);
-
-    let classes: Vec<String> = atoms
-        .iter()
-        .filter_map(|atom| system.atomic_class_name(atom))
-        .collect();
-
-    if classes.is_empty() {
-        return None;
-    }
-
-    Some(classes)
+    system.class_names_for_style_literal(&style)
 }
 
 fn collect_css_layers(arg: &Literal, layers: &mut Vec<Option<Literal>>) {
@@ -95,25 +70,6 @@ fn empty_css_value(value: &Literal) -> bool {
         Literal::Object(entries) => entries.iter().all(|(_, value)| empty_css_value(value)),
         Literal::Array(items) | Literal::Conditional(items) => items.iter().all(empty_css_value),
         _ => false,
-    }
-}
-
-fn encode_css_arg(
-    system: &System,
-    encoder: &mut Encoder<pandacss_encoder::ConditionSet>,
-    arg: &Literal,
-) {
-    match arg {
-        Literal::Array(items) | Literal::Conditional(items) => {
-            for item in items {
-                if !matches!(item, Literal::Null | Literal::Bool(false)) {
-                    encode_css_arg(system, encoder, item);
-                }
-            }
-        }
-        _ => {
-            system.encode_style(encoder, arg, ShorthandPolicy::UserFacing);
-        }
     }
 }
 
