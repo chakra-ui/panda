@@ -205,10 +205,10 @@ impl System {
         policy: ShorthandPolicy,
     ) -> Literal {
         let normalizer = StyleNormalizer::new(self.utility.as_ref(), &self.breakpoints, policy);
-        let base = normalizer.normalize(&Literal::Object(base)).into_owned();
+        let base = normalizer.normalize(&Literal::Object(base));
         let layers: Vec<Literal> = css_layers
             .iter()
-            .map(|layer| normalizer.normalize(layer).into_owned())
+            .map(|layer| normalizer.normalize(layer))
             .collect();
         let mut objects = Vec::with_capacity(layers.len() + 1);
         objects.push(&base);
@@ -399,7 +399,7 @@ impl System {
         );
         let mut merged = Vec::new();
         for style in contributing {
-            let Literal::Object(entries) = normalizer.normalize(style).into_owned() else {
+            let Literal::Object(entries) = normalizer.normalize(style) else {
                 return None;
             };
             for (key, value) in entries {

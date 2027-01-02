@@ -60,27 +60,21 @@ impl<'a> StyleNormalizer<'a> {
     }
 
     #[must_use]
-    pub fn normalize<'b>(&self, style: &'b Literal) -> Cow<'b, Literal> {
-        if self.utility.is_none() && self.breakpoints.is_empty() {
-            return Cow::Borrowed(style);
-        }
-        Cow::Owned(self.normalize_owned(style))
-    }
-
-    fn normalize_owned(&self, style: &Literal) -> Literal {
+    pub fn normalize(&self, style: &Literal) -> Literal {
         match style {
             Literal::Object(entries) => {
                 let mut out = Vec::with_capacity(entries.len());
 
                 for (key, value) in entries {
-                    let key = self.canonical_key(key).to_owned();
-
                     let value = match value {
+                        // Dropped, as in the runtime, so it can't override when merged.
+                        Literal::Null => continue,
                         Literal::Object(_) | Literal::Array(_) | Literal::Conditional(_) => {
-                            self.normalize_owned(value)
+                            self.normalize(value)
                         }
                         _ => value.clone(),
                     };
+                    let key = self.canonical_key(key).to_owned();
 
                     Literal::upsert_object_entry(&mut out, key, value);
                 }
@@ -93,7 +87,7 @@ impl<'a> StyleNormalizer<'a> {
             Literal::Conditional(branches) => Literal::Conditional(
                 branches
                     .iter()
-                    .map(|branch| self.normalize_owned(branch))
+                    .map(|branch| self.normalize(branch))
                     .collect(),
             ),
 
@@ -114,12 +108,7 @@ impl<'a> StyleNormalizer<'a> {
 
     fn normalize_responsive_array(&self, items: &[Literal]) -> Literal {
         if self.breakpoints.is_empty() {
-            return Literal::Array(
-                items
-                    .iter()
-                    .map(|item| self.normalize_owned(item))
-                    .collect(),
-            );
+            return Literal::Array(items.iter().map(|item| self.normalize(item)).collect());
         }
 
         // `["a", "b"]` -> `{ sm: "a", md: "b" }`; `null` slots skip.
@@ -133,7 +122,7 @@ impl<'a> StyleNormalizer<'a> {
                 continue;
             }
 
-            Literal::upsert_object_entry(&mut out, key.clone(), self.normalize_owned(item));
+            Literal::upsert_object_entry(&mut out, key.clone(), self.normalize(item));
         }
 
         Literal::Object(out)

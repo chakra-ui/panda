@@ -172,24 +172,32 @@ fn css_prop_needs_runtime(jsx: &ExtractedJsx) -> bool {
     let Some(StyleTree::Object(object)) = jsx.style.as_ref() else {
         return false;
     };
-    object
-        .entries
-        .iter()
-        .any(|(key, value)| key == "css" && css_layer_needs_runtime(value, false))
+    object.entries.iter().any(|(key, value)| {
+        key == "css"
+            && (style_lower::style_tree_has_open_value(value)
+                || css_layer_needs_runtime(value, false))
+    })
 }
 
 fn css_layer_needs_runtime(tree: &StyleTree, in_branch: bool) -> bool {
     match tree {
-        StyleTree::OpenWithFallback { .. } | StyleTree::Branches(_) => !always_overrides(tree),
+        StyleTree::Branches(_) => !always_overrides(tree),
         StyleTree::Object(object) => {
-            object
-                .entries
-                .iter()
-                .any(|(_, value)| css_layer_needs_runtime(value, in_branch))
-                || object
-                    .spreads
-                    .iter()
-                    .any(|spread| matches!(spread, StyleSpread::OpenWithFallback { .. }))
+            // `prop: on && value` sets `false` at runtime, which still overrides.
+            object.entries.iter().any(|(_, value)| {
+                matches!(value, StyleTree::And { .. }) || css_layer_needs_runtime(value, in_branch)
+            }) || object.spreads.iter().any(|spread| match spread {
+                StyleSpread::Ternary {
+                    consequent,
+                    alternate,
+                    ..
+                } => {
+                    css_layer_needs_runtime(consequent, true)
+                        || css_layer_needs_runtime(alternate, true)
+                }
+                StyleSpread::And { value, .. } => css_layer_needs_runtime(value, true),
+                StyleSpread::Open { .. } | StyleSpread::OpenWithFallback { .. } => false,
+            })
         }
         StyleTree::And { value, .. } => css_layer_needs_runtime(value, true),
         StyleTree::Ternary {

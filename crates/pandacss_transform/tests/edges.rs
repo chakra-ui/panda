@@ -311,17 +311,23 @@ fn css_prop_layer_with_an_inner_condition_stays_at_runtime() {
     }
 }
 
-edge_snapshot!(
-    css_prop_with_a_scalar_fallback_keeps_one_class_per_property,
-    transform_jsx(
-        "src/app.tsx",
-        indoc! {r#"
-            import { Box } from '@panda/jsx';
-            export const el = <Box color="red" css={{ color: 'blue', fontSize: size || '12px' }} />;
-        "#},
-    ),
-    @r#"export const el = <div className="color_blue fs_12px" />;"#
-);
+#[test]
+fn css_prop_with_a_runtime_value_stays_at_runtime() {
+    for element in [
+        "<Box css={{ color: props.color, bg: 'red' }} />",
+        "<Box css={[{ color: props.color }, { bg: 'red' }]} />",
+        "<Box color=\"red\" css={{ color: 'blue', fontSize: size || '12px' }} />",
+        "<Box css={{ _hover: { color: props.color ?? 'red' } }} />",
+        "<Box color=\"red\" css={{ color: active && 'blue' }} />",
+        "<Box css={{ ...(active && { color: props.color }), bg: 'red' }} />",
+    ] {
+        let output = transform_jsx(
+            "src/app.tsx",
+            &format!("import {{ Box }} from '@panda/jsx';\nexport const el = {element};"),
+        );
+        assert!(!output.changed, "{}", output.code);
+    }
+}
 
 edge_snapshot!(
     css_prop_merges_into_a_nested_condition,

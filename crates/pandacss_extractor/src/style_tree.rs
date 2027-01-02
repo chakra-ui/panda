@@ -97,6 +97,15 @@ impl StyleTree {
         }
     }
 
+    /// `null`, `undefined`, `false` or `{}`.
+    pub(crate) fn sets_nothing(&self) -> bool {
+        match self {
+            Self::Null | Self::Bool(false) => true,
+            Self::Object(object) => object.entries.is_empty() && object.spreads.is_empty(),
+            _ => false,
+        }
+    }
+
     /// No runtime branch or unknown value anywhere in the tree.
     #[must_use]
     pub(crate) fn is_static(&self) -> bool {

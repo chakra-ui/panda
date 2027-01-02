@@ -4,6 +4,7 @@
 use crate::common::{create_project, sorted_atoms};
 use indoc::indoc;
 use insta::assert_yaml_snapshot;
+use pandacss_project::Project;
 use pandacss_system::{ParseTransforms, SourceTransformFn};
 use serde_json::json;
 
@@ -1443,6 +1444,75 @@ fn jsx_css_prop_keeps_styles_under_a_conditional_layer_in_an_imported_list() {
         "import { Box } from '@panda/jsx'; import { layers } from './layers'; const el = <Box css={layers} />;",
     );
     assert_eq!(project.atoms().len(), 2);
+}
+
+// https://github.com/chakra-ui/panda/issues/4219
+#[test]
+fn jsx_css_prop_keeps_styles_under_a_nullish_value() {
+    for source in [
+        "const el = <Box padding='1px' css={{ padding: undefined }} />",
+        "const el = <Box padding='1px' css={{ padding: null }} />",
+        "const el = <Box css={[{ padding: '1px' }, { padding: undefined }]} />",
+        "const el = <Box css={[{ '&:hover': { padding: '1px' } }, { '&:hover': { padding: undefined } }]} />",
+        "const el = <Box css={[{ '&:hover': { padding: '1px' } }, { '&:hover': undefined }]} />",
+    ] {
+        assert_eq!(padding_values(source), ["1px"], "{source}");
+    }
+}
+
+#[test]
+fn nested_css_raw_keeps_the_styles_of_every_argument() {
+    for source in [
+        "css({ '&:hover': css.raw({ padding: '1px' }, { padding: '2px' }) })",
+        "css({ '&:hover': { ...css.raw({ padding: '1px' }, { padding: '2px' }) } })",
+        "css({ '&:hover': css.raw([{ padding: '1px' }, { padding: '2px' }]) })",
+        "css({ '&:hover': css.raw({ padding: '1px' }, props.styles, { padding: '2px' }) })",
+        "const styles = css.raw({ padding: '1px' }, { padding: '2px' }); css({ '&:hover': styles })",
+    ] {
+        let mut project = create_project(json!({}));
+        project.parse_file(
+            "a.ts",
+            &format!("import {{ css }} from '@panda/css';\n{source}"),
+        );
+        assert_eq!(hover_paddings(&project), ["1px", "2px"], "{source}");
+    }
+}
+
+#[test]
+fn imported_css_raw_keeps_the_styles_of_every_argument() {
+    for call in [
+        "css.raw({ padding: '1px' }, { padding: '2px' })",
+        "css.raw([{ padding: '1px' }, { padding: '2px' }])",
+        "css.raw({ padding: '1px' }, on && { padding: '2px' })",
+    ] {
+        let fs = pandacss_fs::MemoryFileSystem::new();
+        fs.add_file(
+            "/proj/styles.ts".into(),
+            format!("import {{ css }} from '@panda/css'; export const styles = {call};")
+                .into_bytes(),
+        );
+        let mut project = create_project(json!({}))
+            .with_cross_file(pandacss_extractor::CrossFileResolver::with_fs(fs));
+        project.parse_file(
+            "/proj/a.ts",
+            "import { css } from '@panda/css'; import { styles } from './styles'; css({ '&:hover': styles });",
+        );
+        assert_eq!(hover_paddings(&project), ["1px", "2px"], "{call}");
+    }
+}
+
+fn hover_paddings(project: &Project) -> Vec<String> {
+    let mut values: Vec<String> = project
+        .atoms()
+        .iter()
+        .filter(|atom| atom.prop() == "padding" && !atom.conditions().is_empty())
+        .filter_map(|atom| match atom.value() {
+            pandacss_encoder::AtomValue::String(value) => Some(value.to_string()),
+            _ => None,
+        })
+        .collect();
+    values.sort();
+    values
 }
 
 #[test]

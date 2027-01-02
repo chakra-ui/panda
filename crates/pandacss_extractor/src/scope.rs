@@ -991,6 +991,9 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
 
     pub(crate) fn resolve_raw_style_call(&self, call: &CallExpression<'_>) -> Option<Literal> {
         let (name, category) = self.match_raw_style_call(call)?;
+        if category == MatchCategory::Css {
+            return into_project_literal(self.css_raw_style_tree(call)?);
+        }
         let style = match call.arguments.first() {
             Some(arg) => expression_to_literal(arg.as_expression()?, Some(self))?,
             None => Literal::Object(Vec::new()),
@@ -1151,6 +1154,9 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
         call: &CallExpression<'_>,
     ) -> Option<StyleTree> {
         let (name, category) = self.match_raw_style_call(call)?;
+        if category == MatchCategory::Css {
+            return self.css_raw_style_tree(call);
+        }
         let tree = match call.arguments.first() {
             Some(arg) => expression_to_style_tree(arg.as_expression()?, Some(self))?,
             None => literal_to_style_tree(Literal::Object(Vec::new())),
@@ -1170,6 +1176,30 @@ impl<'a, 'cb> Resolver<'a, 'cb> {
         let style = project_literal(&tree)?;
         self.pattern_raw_styles(name, &style)
             .map(literal_to_style_tree)
+    }
+
+    /// Merging several styles needs the config, so that stays at runtime and encode covers them all.
+    fn css_raw_style_tree(&self, call: &CallExpression<'_>) -> Option<StyleTree> {
+        let mut layers = Vec::with_capacity(call.arguments.len());
+        let mut has_unknown = false;
+        for argument in &call.arguments {
+            match argument
+                .as_expression()
+                .and_then(|expr| expression_to_style_tree(expr, Some(self)))
+            {
+                Some(tree) => collect_layers(tree, &mut layers),
+                None => has_unknown = true,
+            }
+        }
+        match (layers.len(), has_unknown) {
+            (0, true) => None,
+            (0, false) => Some(literal_to_style_tree(Literal::Object(Vec::new()))),
+            (1, false) => layers.pop(),
+            _ => Some(StyleTree::OpenWithFallback {
+                span: crate::span_from_oxc(call.span),
+                fallback: Box::new(StyleTree::Branches(layers)),
+            }),
+        }
     }
 
     /// Fold `firstThatWorks('75%', 'min(60rem, 100%)')` to the written value form.
@@ -1480,6 +1510,18 @@ fn token_call_resolution(
 
 fn is_css_var_value(value: &str) -> bool {
     value.trim().starts_with("var(")
+}
+
+fn collect_layers(tree: StyleTree, layers: &mut Vec<StyleTree>) {
+    match tree {
+        StyleTree::Array(items) => {
+            for item in items {
+                collect_layers(item, layers);
+            }
+        }
+        tree if tree.sets_nothing() => {}
+        tree => layers.push(tree),
+    }
 }
 
 /// Flatten a chain of static member accesses to its root identifier plus the

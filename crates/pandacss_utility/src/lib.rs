@@ -467,9 +467,7 @@ impl Utility {
 
     #[must_use]
     pub fn normalize_style_object(&self, style: &Literal) -> Literal {
-        StyleNormalizer::internal(Some(self), &[])
-            .normalize(style)
-            .into_owned()
+        StyleNormalizer::internal(Some(self), &[]).normalize(style)
     }
 
     /// Token behind a value-map entry, e.g. `mt: '4'` when `values` came from `theme('spacing')`.

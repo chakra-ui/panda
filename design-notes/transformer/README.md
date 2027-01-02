@@ -711,6 +711,11 @@ replaced by the merged object literal.
 - dynamic keys
 - normalized branch trees that exceed the branch budget
 - `css.raw(...)` carrying a runtime branch — there is no object to print
+- an outer `css()` around `css.raw(a, b)` or `css.raw([a, b])` when more than one style contributes. Extraction can't
+  merge without the config, so it keeps the CSS of every argument and leaves the call
+- a `css` prop holding an unknown value (`color: props.color`, `size || '12px'`) or a logical one (`color: on && 'red'`)
+- a conditional property with a static alias in the same object, such as `backgroundColor: on ? 'red' : 'blue'` beside
+  `bg: 'green'`
 - a property nested under a key that is not a condition (`{ foo: { color } }`) — the runtime names that class
   differently from the encoder; see [atomic encoding](../atomic-encoding.md#property-selection-rule)
 
@@ -1142,8 +1147,8 @@ file captures the behavior contract without tying the design note to branch hist
 
 Multi-argument `css()` calls keep argument boundaries through branch lowering. A private `CssArgs` target encodes
 selected arguments in their original order at each leaf, using the shared `merged_style_literal` normalizer and deep
-merge before encoding. This preserves later overrides, including null values and scalar scope replacements, and
-unrelated declarations. Nested object and spread branches resolve their own sites before continuing to later arguments.
+merge before encoding. This preserves later overrides, including scalar scope replacements, and unrelated
+declarations. `null` and `undefined` values are dropped before the merge, as in the runtime, so they never override. Nested object and spread branches resolve their own sites before continuing to later arguments.
 
 CSS planning shares one conflict model across three paths:
 

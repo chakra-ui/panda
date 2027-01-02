@@ -50,7 +50,7 @@ pub fn expand(
         for style in styles {
             let normalized =
                 StyleNormalizer::internal(Some(utility), &breakpoints).normalize(&style);
-            encoder.process_atomic(normalized.as_ref());
+            encoder.process_atomic(&normalized);
         }
     }
 

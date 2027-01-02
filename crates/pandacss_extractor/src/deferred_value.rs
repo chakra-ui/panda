@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use oxc_ast::ast::{
-    ArrayExpressionElement, BindingPattern, Expression, LogicalOperator, ObjectExpression,
-    ObjectPropertyKind, PropertyKind,
+    Argument, ArrayExpressionElement, BindingPattern, Expression, LogicalOperator,
+    ObjectExpression, ObjectPropertyKind, PropertyKind,
 };
 use oxc_semantic::SymbolId;
 
@@ -312,6 +312,24 @@ pub(crate) fn lower(expr: &Expression<'_>, resolver: &Resolver<'_, '_>) -> Defer
     }
 }
 
+fn lower_raw_layers(
+    expr: &Expression<'_>,
+    resolver: &Resolver<'_, '_>,
+    layers: &mut Vec<DeferredValue>,
+) {
+    if let Expression::ArrayExpression(array) = expr.get_inner_expression() {
+        for item in array
+            .elements
+            .iter()
+            .filter_map(ArrayExpressionElement::as_expression)
+        {
+            lower_raw_layers(item, resolver, layers);
+        }
+    } else {
+        layers.push(lower(expr, resolver));
+    }
+}
+
 fn lower_call(
     call: &oxc_ast::ast::CallExpression<'_>,
     resolver: &Resolver<'_, '_>,
@@ -320,6 +338,18 @@ fn lower_call(
         return Some(DeferredValue::Unknown);
     }
     if let Some((name, category)) = resolver.match_raw_style_call(call) {
+        if category == MatchCategory::Css && !call.arguments.is_empty() {
+            let mut layers = Vec::with_capacity(call.arguments.len());
+            for expr in call.arguments.iter().filter_map(Argument::as_expression) {
+                lower_raw_layers(expr, resolver, &mut layers);
+            }
+            if call.arguments.len() == 1 && layers.len() == 1 {
+                return layers.pop();
+            }
+            return Some(DeferredValue::Fallback(Box::new(
+                DeferredValue::Alternatives(layers),
+            )));
+        }
         let props = match call.arguments.as_slice() {
             [] => DeferredValue::Literal(Literal::Object(Vec::new())),
             [arg] => arg

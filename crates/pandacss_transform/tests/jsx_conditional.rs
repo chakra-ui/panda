@@ -278,3 +278,32 @@ fn rewrites_nested_conditional_with_static_peel_on_same_element() {
     );
     "#);
 }
+
+// https://github.com/chakra-ui/panda/issues/4219
+#[test]
+fn a_nullish_css_prop_value_keeps_the_style_prop() {
+    for (element, expected) in [
+        (
+            "<Box color=\"blue\" css={{ color: on ? 'green' : undefined }} />",
+            r#"<div className={on ? "color_green" : "color_blue"} />"#,
+        ),
+        (
+            "<Box color=\"blue\" css={{ color: undefined }} />",
+            r#"<div className="color_blue" />"#,
+        ),
+        (
+            "<Box css={[{ color: 'red' }, { color: null }]} />",
+            r#"<div className="color_red" />"#,
+        ),
+    ] {
+        let output = transform_jsx(
+            "src/app.tsx",
+            &format!("import {{ Box }} from '@panda/jsx';\nexport const el = {element};"),
+        );
+        assert_eq!(
+            output.code,
+            format!("export const el = {expected};"),
+            "{element}"
+        );
+    }
+}

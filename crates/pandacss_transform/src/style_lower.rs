@@ -13,6 +13,7 @@ use pandacss_shared::Span;
 
 use pandacss_system::PatternTransformFn;
 use pandacss_system::System;
+use pandacss_utility::Utility;
 
 use super::css_keys::StylePaths;
 use super::js;
@@ -443,6 +444,14 @@ pub(crate) fn lower_style_tree(
             .map(ClassExpr::Lit);
     }
 
+    if system
+        .utility()
+        .filter(|utility| utility.shorthands_enabled())
+        .is_some_and(|utility| site_has_static_alias(utility, tree))
+    {
+        return None;
+    }
+
     sites.sort_by_key(Site::test_start);
 
     let affected_paths = affected_paths_by_site(&sites);
@@ -497,6 +506,60 @@ pub(crate) fn lower_style_tree(
         hoist_into_join(exprs)
     };
     Some(prune_empty(lowered))
+}
+
+/// Sites own a property by name, so a static alias (`bg` beside a conditional `backgroundColor`) would escape them.
+fn site_has_static_alias(utility: &Utility, tree: &StyleTree) -> bool {
+    let nested = |tree| site_has_static_alias(utility, tree);
+    match tree {
+        StyleTree::Object(StyleObject { entries, spreads }) => {
+            entries.iter().any(|(key, value)| {
+                (style_tree_has_rewrite_sites(value) && has_static_alias(utility, key, entries))
+                    || nested(value)
+            }) || spreads
+                .iter()
+                .any(|spread| spread_has_static_alias(utility, spread, entries))
+        }
+        StyleTree::Array(items) => items.iter().any(nested),
+        StyleTree::Ternary {
+            consequent,
+            alternate,
+            ..
+        } => nested(consequent) || nested(alternate),
+        StyleTree::And { value, .. } => nested(value),
+        _ => false,
+    }
+}
+
+fn spread_has_static_alias(
+    utility: &Utility,
+    spread: &StyleSpread,
+    entries: &[(String, StyleTree)],
+) -> bool {
+    let sets_alias = |arm: &StyleTree| {
+        matches!(arm, StyleTree::Object(arm)
+            if arm.entries.iter().any(|(key, _)| has_static_alias(utility, key, entries)))
+    };
+    match spread {
+        StyleSpread::Ternary {
+            consequent,
+            alternate,
+            ..
+        } => sets_alias(consequent) || sets_alias(alternate),
+        StyleSpread::And { value, .. } => sets_alias(value),
+        StyleSpread::Open { .. } | StyleSpread::OpenWithFallback { .. } => false,
+    }
+}
+
+fn has_static_alias(utility: &Utility, key: &str, entries: &[(String, StyleTree)]) -> bool {
+    let property = utility.canonical_property(key);
+    entries.iter().any(|(other, value)| {
+        other != key && !is_site(value) && utility.canonical_property(other) == property
+    })
+}
+
+const fn is_site(tree: &StyleTree) -> bool {
+    matches!(tree, StyleTree::Ternary { .. } | StyleTree::And { .. })
 }
 
 /// One site keeps the bare ternary the per-site path would print; several

@@ -286,7 +286,7 @@ pub(crate) fn rewrite_for_pattern_call(
     facts: &CallFacts,
     pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<Rewrite> {
-    if pattern_call_has_unextractable_args(args, style_args, facts) {
+    if call_has_unextractable_args(args, style_args, facts) {
         return None;
     }
     let classes = system.class_names_for_pattern_call(pattern_name, args, pattern_transform)?;
@@ -340,6 +340,9 @@ pub(crate) fn rewrite_for_merged_raw_call(
     system: &System,
     call: &ExtractedCall,
 ) -> Option<Rewrite> {
+    if call_has_unextractable_args(&call.data, &call.style_args, &call.facts) {
+        return None;
+    }
     let merged = system.merged_style_literal(&call.data)?;
     rewrite_for_style_literal(call.span, call.facts.object_literal_context, &merged)
 }
@@ -351,7 +354,7 @@ pub(crate) fn rewrite_for_pattern_raw_call(
     call: &ExtractedCall,
     pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<Rewrite> {
-    if pattern_call_has_unextractable_args(&call.data, &call.style_args, &call.facts) {
+    if call_has_unextractable_args(&call.data, &call.style_args, &call.facts) {
         return None;
     }
     let styles =
@@ -408,7 +411,7 @@ fn call_has_no_props(args: &[Option<Literal>], facts: &CallFacts) -> bool {
             .is_some_and(|is_empty| *is_empty)
 }
 
-fn pattern_call_has_unextractable_args(
+fn call_has_unextractable_args(
     args: &[Option<Literal>],
     style_args: &[Option<StyleTree>],
     facts: &CallFacts,
@@ -416,7 +419,7 @@ fn pattern_call_has_unextractable_args(
     if args.iter().any(Option::is_none) {
         return true;
     }
-    // A pattern call collapses to one value, so anything the literal can't
+    // The call collapses to one value, so anything the literal can't
     // carry on its own — a dropped dynamic spread, or a branch only the
     // runtime can pick — has to stay a runtime call.
     if style_args.iter().flatten().any(|tree| {
