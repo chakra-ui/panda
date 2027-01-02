@@ -311,3 +311,19 @@ fn preserves_type_arguments_on_a_generic_slot_recipe_member_jsx_component() {
     "#);
     assert_reparses(&output.code);
 }
+
+#[test]
+fn keeps_recipe_components_that_forward_a_css_prop() {
+    for element in [
+        "<Button size=\"sm\" color=\"red\" iconCss={{ color: 'blue' }} />",
+        "<Button size=\"sm\" color=\"red\" iconCss={styles} />",
+    ] {
+        let source =
+            format!("import {{ Button }} from '@acme/ui';\nexport const el = {element};\n");
+
+        let output = transform_jsx_recipes("src/app.tsx", &source);
+
+        assert!(!output.changed, "{element}");
+        assert_eq!(output.code, source);
+    }
+}

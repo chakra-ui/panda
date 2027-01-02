@@ -161,3 +161,18 @@ fn runtime_call_with_a_computed_property_stays_unchanged() {
     export const el = jsx(Box, { color: 'red', [runtimeKey]: value });
     "#);
 }
+
+#[test]
+fn keeps_runtime_calls_that_forward_a_css_prop() {
+    let source = indoc! {r#"
+        import { jsx } from 'react/jsx-runtime';
+        import { Box } from '@panda/jsx';
+
+        export const el = jsx(Box, { as: Field, color: 'red', inputCss: { color: 'blue' } });
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert!(!output.changed);
+    assert_eq!(output.code, source);
+}

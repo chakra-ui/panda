@@ -138,6 +138,7 @@ These are the direct successors to the earlier prototype's `buildClassNameAttr(.
 - `.raw()` forms fold to the style object they resolve to
 - JSX spread props bail
 - complex `as={condition ? A : B}` bail
+- `*Css` props other than `css` bail, on elements, recipe components, and `jsx()` calls
 - dynamic token path bails
 - missing token without fallback bails
 - helper does not force a partial rewrite after a bailout

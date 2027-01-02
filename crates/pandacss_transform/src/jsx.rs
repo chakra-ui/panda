@@ -7,6 +7,7 @@ use pandacss_system::System;
 
 use super::jsx_element;
 use super::jsx_runtime;
+use super::jsx_shared::has_forwarded_css_prop;
 use super::plan::{HelperCxMode, Rewrite};
 
 /// Rewrite one extracted JSX site (opening element or runtime call).
@@ -22,6 +23,10 @@ pub(crate) fn rewrites_for_jsx_element(
     // pattern name) is extracted for CSS but left alone: rewriting it would
     // replace a user's component with a `div`.
     if !jsx.panda_owned {
+        return Vec::new();
+    }
+    // `inputCss` styles a part inside the component, so it has to arrive as a prop.
+    if has_forwarded_css_prop(jsx) {
         return Vec::new();
     }
 

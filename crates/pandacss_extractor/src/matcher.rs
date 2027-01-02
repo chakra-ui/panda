@@ -205,7 +205,7 @@ impl ExtractorConfig {
 
 /// `css` or a named-part prop like `rootCss`, which takes a style object.
 #[must_use]
-pub(crate) fn is_css_prop_name(name: &str) -> bool {
+pub fn is_css_prop_name(name: &str) -> bool {
     name == "css" || name.ends_with("Css")
 }
 

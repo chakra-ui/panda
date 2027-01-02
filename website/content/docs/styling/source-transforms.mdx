@@ -82,6 +82,16 @@ const tone = await getTone()
 <div className={css({ color: tone })} />
 ```
 
+Elements with a prop ending in `Css`, such as `inputCss`, also stay as written. The component needs that prop to style
+its own parts:
+
+```tsx
+// stays as written, so `Field` receives `inputCss`
+<Box as={Field} color="red" inputCss={{ color: 'blue' }} />
+```
+
+The `css` prop is still rewritten.
+
 When a call site mixes static styles with a runtime class name, Panda rewrites what it can and joins the rest:
 
 ```tsx
@@ -94,6 +104,9 @@ When a call site mixes static styles with a runtime class name, Panda rewrites w
 
 Where the merge needs real class-conflict resolution, Panda emits a `cx` import from your generated
 `styled-system` rather than inlining a copy.
+
+For every case that gets rewritten or skipped, see the
+[transformer design note](https://github.com/chakra-ui/panda/blob/v2/design-notes/transformer/README.md#dynamic-input-policy).
 
 ## Turbopack
 

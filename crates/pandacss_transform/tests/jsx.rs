@@ -353,3 +353,37 @@ fn drops_type_arguments_when_rewriting_to_an_intrinsic_element() {
     "#);
     assert_reparses(&output.code);
 }
+
+// https://github.com/chakra-ui/panda/issues/4220
+#[test]
+fn keeps_elements_that_forward_a_css_prop() {
+    for element in [
+        "<Box as={Field} color=\"red\" inputCss={{ color: 'blue' }} />",
+        "<styled.div as={Field} color=\"red\" inputCss={{ color: 'blue' }} />",
+        "<Box as={Field} color=\"red\" inputCss={styles} />",
+        "<Box as={Field} color=\"red\" {...{ inputCss: { color: 'blue' } }} />",
+        "<Box as={Field} color=\"red\" {...(on ? { inputCss: { color: 'blue' } } : {})} />",
+        "<Box as={Field} color=\"red\" {...(on && { inputCss: { color: 'blue' } })} />",
+    ] {
+        let source =
+            format!("import {{ Box, styled }} from '@panda/jsx';\nexport const el = {element};\n");
+
+        let output = transform_jsx("src/app.tsx", &source);
+
+        assert!(!output.changed, "{element}");
+        assert_eq!(output.code, source);
+    }
+}
+
+#[test]
+fn folds_the_css_prop_of_an_as_component() {
+    let source = indoc! {r#"
+        import { Box } from '@panda/jsx';
+        export const el = <Box as={Field} color="red" css={{ padding: '4px' }} />;
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert!(output.changed);
+    assert_snapshot!(output.code, @r#"export const el = <Field className="color_red padding_4px" />;"#);
+}

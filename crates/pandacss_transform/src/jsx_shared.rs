@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 
 use pandacss_config::JsxFramework;
-use pandacss_extractor::{ExtractedJsx, JsxKind, StyleSpread, StyleTree, always_overrides};
+use pandacss_extractor::{
+    ExtractedJsx, JsxKind, StyleSpread, StyleTree, always_overrides, is_css_prop_name,
+};
 use pandacss_literal::Literal;
 
 use pandacss_system::PatternTransformFn;
@@ -47,6 +49,64 @@ pub(super) fn style_prop_keys(data: &Literal) -> HashSet<&str> {
         }
     }
     keys
+}
+
+/// Whether the site sets a `*Css` prop other than `css`, directly or through a spread.
+pub(super) fn has_forwarded_css_prop(jsx: &ExtractedJsx) -> bool {
+    let attributes = jsx
+        .attributes
+        .iter()
+        .filter_map(|attribute| attribute.name.as_deref());
+    let call_props = jsx
+        .source
+        .args
+        .get(1)
+        .and_then(|props| props.object.as_ref())
+        .into_iter()
+        .flat_map(|object| &object.properties)
+        .filter_map(|property| property.key.as_deref());
+
+    attributes.chain(call_props).any(is_forwarded_css_prop)
+        || jsx.style.as_ref().is_some_and(sets_forwarded_css_prop)
+}
+
+fn is_forwarded_css_prop(name: &str) -> bool {
+    name != "css" && is_css_prop_name(name)
+}
+
+/// Walks the props level only: a key inside a style object isn't a prop.
+fn sets_forwarded_css_prop(props: &StyleTree) -> bool {
+    match props {
+        StyleTree::Object(object) => {
+            object
+                .entries
+                .iter()
+                .any(|(key, _)| is_forwarded_css_prop(key))
+                || object.spreads.iter().any(|spread| match spread {
+                    StyleSpread::Ternary {
+                        consequent,
+                        alternate,
+                        ..
+                    } => sets_forwarded_css_prop(consequent) || sets_forwarded_css_prop(alternate),
+                    StyleSpread::And { value, .. }
+                    | StyleSpread::OpenWithFallback {
+                        fallback: value, ..
+                    } => sets_forwarded_css_prop(value),
+                    StyleSpread::Open { .. } => false,
+                })
+        }
+        StyleTree::Ternary {
+            consequent,
+            alternate,
+            ..
+        } => sets_forwarded_css_prop(consequent) || sets_forwarded_css_prop(alternate),
+        StyleTree::And { value, .. }
+        | StyleTree::OpenWithFallback {
+            fallback: value, ..
+        } => sets_forwarded_css_prop(value),
+        StyleTree::Branches(items) => items.iter().any(sets_forwarded_css_prop),
+        _ => false,
+    }
 }
 
 /// Merges the site's lowered classes into whatever class value the source

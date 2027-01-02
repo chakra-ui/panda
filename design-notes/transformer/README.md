@@ -749,6 +749,8 @@ valid DOM styling semantics on the rewritten intrinsic element.
 - unresolved style prop values such as `color={props.color}`
 - unresolved pattern-style props such as `gap={props.gap}`
 - unresolved object spreads
+- a `*Css` prop other than `css`, such as `inputCss`. It styles a part inside the component, so the runtime forwards it
+  as a prop. This also covers JSX recipe and pattern elements, `jsx()` calls, and the partial fold
 - complex `as={...}` expressions the printer cannot preserve safely
 - nested or multiple conditionals whose normalized branch tree exceeds the branch budget
 

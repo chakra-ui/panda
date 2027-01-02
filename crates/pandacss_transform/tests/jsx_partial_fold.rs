@@ -194,3 +194,16 @@ fn partial_fold_preserves_type_arguments_on_a_generic_component() {
     ");
     assert_reparses(&output.code);
 }
+
+#[test]
+fn a_forwarded_css_prop_blocks_the_partial_fold() {
+    let source = indoc! {r#"
+        import { styled } from '@panda/jsx';
+        export const El = (props) => <styled.div {...props} as={Field} color="red" inputCss={{ color: 'blue' }} />;
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert!(!output.changed);
+    assert_eq!(output.code, source);
+}
