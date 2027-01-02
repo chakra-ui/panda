@@ -597,7 +597,7 @@ describe('compiler.transformSource: css', () => {
   })
 
   test('lowers arguments whose final merged style is empty', () => {
-    const source = lines("import { css } from '@panda/css'", "const cls = css({ color: undefined }, { color: null })")
+    const source = lines("import { css } from '@panda/css'", 'const cls = css({ color: undefined }, { color: null })')
     const result = compiler.transformSource({ path: 'src/edge.ts', source })
     expect(result.changed).toBe(true)
     expect(result.code).toMatchInlineSnapshot(`"const cls = """`)
