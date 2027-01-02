@@ -572,17 +572,19 @@ describe('compiler.transformSource: css', () => {
     )
   })
 
-  test('lets a null declaration remove an earlier argument value', () => {
+  test('keeps an earlier argument value under a null declaration', () => {
     const source = lines(
       "import { css } from '@panda/css'",
       "const cls = css({ color: 'red', padding: '4px' }, { color: state.ready ? 'blue' : null })",
     )
     const result = compiler.transformSource({ path: 'src/edge.ts', source })
     expect(result.changed).toBe(true)
-    expect(result.code).toMatchInlineSnapshot(`"const cls = state.ready ? "color_blue padding_4px" : "padding_4px""`)
+    expect(result.code).toMatchInlineSnapshot(
+      `"const cls = state.ready ? "color_blue padding_4px" : "color_red padding_4px""`,
+    )
   })
 
-  test('lets a scalar condition override remove an earlier subtree', () => {
+  test('keeps an earlier subtree under a null condition', () => {
     const source = lines(
       "import { css } from '@panda/css'",
       "const cls = css({ _hover: { color: 'red' }, padding: '4px' }, { _hover: state.ready ? { color: 'blue' } : null })",
@@ -590,12 +592,12 @@ describe('compiler.transformSource: css', () => {
     const result = compiler.transformSource({ path: 'src/edge.ts', source })
     expect(result.changed).toBe(true)
     expect(result.code).toMatchInlineSnapshot(
-      `"const cls = state.ready ? "padding_4px hover:color_blue" : "padding_4px""`,
+      `"const cls = state.ready ? "padding_4px hover:color_blue" : "padding_4px hover:color_red""`,
     )
   })
 
   test('lowers arguments whose final merged style is empty', () => {
-    const source = lines("import { css } from '@panda/css'", "const cls = css({ color: 'red' }, { color: null })")
+    const source = lines("import { css } from '@panda/css'", "const cls = css({ color: undefined }, { color: null })")
     const result = compiler.transformSource({ path: 'src/edge.ts', source })
     expect(result.changed).toBe(true)
     expect(result.code).toMatchInlineSnapshot(`"const cls = """`)
