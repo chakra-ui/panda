@@ -192,16 +192,23 @@ const grid = definePattern({
 
 const gridItem = definePattern({
   properties: {
-    colSpan: { type: 'number' },
-    rowSpan: { type: 'number' },
-    colStart: { type: 'number' },
-    rowStart: { type: 'number' },
-    colEnd: { type: 'number' },
-    rowEnd: { type: 'number' },
+    colSpan: { type: 'property', value: 'gridColumn' },
+    rowSpan: { type: 'property', value: 'gridRow' },
+    colStart: { type: 'property', value: 'gridColumnStart' },
+    rowStart: { type: 'property', value: 'gridRowStart' },
+    colEnd: { type: 'property', value: 'gridColumnEnd' },
+    rowEnd: { type: 'property', value: 'gridRowEnd' },
   },
   transform(props, { map }) {
     const { colSpan, rowSpan, colStart, rowStart, colEnd, rowEnd, ...rest } = props
-    const spanFn = (v: string) => (v === 'auto' ? v : `span ${v}`)
+    const spanFn = (v: string | number | null) => {
+      if (v == null) return v
+      const [value, important] = String(v).split('!')
+      const span = value.trim()
+      const hasEndLine = span.replace(/\(.*\)/g, '').includes('/')
+      if (span === 'auto' || hasEndLine) return v
+      return `span ${span} / span ${span}${important == null ? '' : '!'}`
+    }
     return {
       gridColumn: colSpan != null ? map(colSpan, spanFn) : undefined,
       gridRow: rowSpan != null ? map(rowSpan, spanFn) : undefined,

@@ -186,6 +186,12 @@ import { grid, gridItem } from '../styled-system/patterns'
 </div>
 ```
 
+If `colSpan` changes at a breakpoint, set `colStart` or `colEnd` there too. The same goes for rows.
+
+```tsx
+gridItem({ colSpan: { base: 2, lg: 3 }, colStart: { base: 2, lg: 2 } })
+```
+
 ## Sizing and centering
 
 ### Container
