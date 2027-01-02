@@ -300,46 +300,70 @@ pub fn inline_recipe_classes(
     Some(InlineRecipeClasses::Cva(merge_classes(system, classes)))
 }
 
-/// Classes of every fragment the compiled recipe joins, in its order.
+/// Classes of every fragment the compiled recipe joins, in its order, without the ones a later
+/// fragment replaces.
 fn recipe_fragments(
     system: &System,
     recipe: &Recipe,
     props: &[(String, Selected)],
 ) -> Option<Vec<String>> {
     let selection = Selection { recipe, props };
-    let mut classes = Vec::new();
-    if let Some(base) = &recipe.base {
-        add_style_classes(system, &mut classes, base)?;
-    }
-    for group in &recipe.variants {
-        if let Some(option) = selection.option(group) {
-            add_style_classes(system, &mut classes, &option.style)?;
-        }
-    }
+    let options = recipe
+        .variants
+        .iter()
+        .filter_map(|group| selection.option(group));
+    let mut styles: Vec<&Literal> = recipe.base.iter().collect();
+    styles.extend(options.map(|option| &option.style));
+    let mut class_names = Vec::new();
     for compound in &recipe.compound_variants {
         if selection.matches(compound) {
             match &compound.class_name {
-                Some(class_name) => classes.push(class_name.clone()),
-                None => add_style_classes(system, &mut classes, &compound.css)?,
+                Some(class_name) => class_names.push(class_name.clone()),
+                None => styles.push(&compound.css),
             }
         }
     }
+
+    let mut classes = Vec::new();
+    for style in &styles {
+        classes.extend(style_classes(system, style)?);
+    }
+    if styles.len() > 1 {
+        let layers: Vec<_> = styles.into_iter().cloned().map(Some).collect();
+        let merged = style_classes(system, &system.merged_style_literal(&layers)?)?;
+        let separator = class_separator(system);
+        let kept: Vec<_> = merged
+            .iter()
+            .map(|class| merge_key(class, separator))
+            .collect();
+        classes.retain(|class| kept.contains(&merge_key(class, separator)));
+    }
+    classes.extend(class_names);
     Some(classes)
 }
 
-/// An empty style adds nothing; anything the encoder can't handle keeps the call on the runtime.
-fn add_style_classes(system: &System, classes: &mut Vec<String>, style: &Literal) -> Option<()> {
-    if !matches!(style, Literal::Object(entries) if entries.is_empty()) {
-        classes.extend(system.class_names_for_style_literal(style)?);
+/// An empty style has no classes; anything the encoder can't handle keeps the call on the runtime.
+fn style_classes(system: &System, style: &Literal) -> Option<Vec<String>> {
+    if matches!(style, Literal::Object(entries) if entries.is_empty()) {
+        return Some(Vec::new());
     }
-    Some(())
+    Some(
+        system
+            .class_names_for_style_literal(style)?
+            .into_iter()
+            .collect(),
+    )
+}
+
+fn class_separator(system: &System) -> &str {
+    system
+        .utility()
+        .map_or("_", pandacss_utility::Utility::separator)
 }
 
 /// `cx`: a class keyed by its conditions and property keeps the first position and the last value.
 fn merge_classes(system: &System, classes: Vec<String>) -> String {
-    let separator = system
-        .utility()
-        .map_or("_", pandacss_utility::Utility::separator);
+    let separator = class_separator(system);
     let mut out: Vec<String> = Vec::with_capacity(classes.len());
     let mut slots: Vec<(String, usize)> = Vec::new();
     for class in classes {

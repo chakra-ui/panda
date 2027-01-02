@@ -67,3 +67,19 @@ export const grid = cva({
   ],
   defaultVariants: { cols: 2 },
 })
+
+// A plain value replaces every breakpoint of a responsive one, and the other way around.
+export const responsive = cva({
+  base: { padding: { base: '4px', md: '8px' }, margin: '1px', _hover: { color: { md: 'red' } } },
+  variants: {
+    size: { sm: { padding: '2px' }, lg: { padding: { md: '12px' }, margin: { md: '3px' } } },
+    flat: { true: { padding: { md: '0px' }, _hover: { color: 'blue' } } },
+  },
+  compoundVariants: [{ size: 'lg', flat: true, css: { margin: '0px' } }],
+})
+
+export const card = sva({
+  slots: ['root', 'item'],
+  base: { root: { padding: { base: '4px', md: '8px' } }, item: { padding: '4px' } },
+  variants: { size: { sm: { root: { padding: '2px' } }, lg: { item: { padding: { md: '8px' } } } } },
+})

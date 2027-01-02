@@ -25,6 +25,8 @@ const matrix: Record<string, Record<string, unknown[]>> = {
   important: { tone: [undefined, 'blue', 'loud'] },
   tabs: { size: [undefined, null, 'sm', 'lg'], fitted: [undefined, true] },
   grid: { cols: [undefined, null, 1, '1', 2, '2'], dense: [undefined, true, 'true', false] },
+  responsive: { size: [undefined, 'sm', 'lg'], flat: [undefined, true] },
+  card: { size: [undefined, 'sm', 'lg'] },
 }
 
 function combinations(axes: Record<string, unknown[]>): Props[] {

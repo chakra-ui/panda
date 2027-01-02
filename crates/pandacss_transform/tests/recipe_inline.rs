@@ -2404,6 +2404,105 @@ fn folds_calls_on_an_imported_recipe_exported_again() {
 }
 
 #[test]
+fn folds_an_imported_call_without_the_classes_a_variant_replaces() {
+    let button = indoc! {r"
+        import { cva } from '@panda/css';
+        export const button = cva({
+          base: { color: 'red', padding: { base: '4px', md: '8px' } },
+          variants: { size: { sm: { padding: '2px' }, lg: { padding: { md: '12px' } } } },
+        });
+    "};
+    let source = indoc! {r"
+        import { button } from './button';
+        export const base = button();
+        export const small = button({ size: 'sm' });
+        export const large = button({ size: 'lg' });
+    "};
+
+    let output =
+        super::common::transform_cross_file("src/a.tsx", source, &[("src/button.ts", button)]);
+
+    assert_snapshot!(output.code, @r#"
+    import { button } from './button';
+    export const base = "color_red padding_4px md:padding_8px";
+    export const small = "color_red padding_2px";
+    export const large = "color_red padding_4px md:padding_12px";
+    "#);
+}
+
+#[test]
+fn folds_an_imported_sva_call_without_the_classes_a_variant_replaces() {
+    let card = indoc! {r"
+        import { sva } from '@panda/css';
+        export const card = sva({
+          slots: ['root', 'item'],
+          base: { root: { padding: { md: '8px' } }, item: { padding: { md: '8px' } } },
+          variants: { size: { sm: { root: { padding: '2px' } } } },
+        });
+    "};
+    let source = indoc! {r"
+        import { card } from './card';
+        export const small = card({ size: 'sm' });
+    "};
+
+    let output = super::common::transform_cross_file("src/a.tsx", source, &[("src/card.ts", card)]);
+
+    assert_snapshot!(output.code, @r#"
+    const __ps0 = { root: "padding_2px", item: "md:padding_8px" };
+    import { card } from './card';
+    export const small = __ps0;
+    "#);
+}
+
+#[test]
+fn imported_calls_fold_to_the_classes_of_their_merged_styles() {
+    let button = indoc! {r"
+        import { cva } from '@panda/css';
+        export const button = cva({
+          base: { padding: { base: '4px', md: '8px' }, margin: '1px', _hover: { color: { md: 'red' } } },
+          variants: {
+            size: { sm: { padding: '2px' }, lg: { padding: ['6px', '12px'], margin: { md: '3px' } } },
+            flat: { true: { padding: { md: '0px' }, _hover: { color: 'blue' } } },
+          },
+          compoundVariants: [
+            { size: 'sm', flat: true, css: { padding: '0px' } },
+            { size: 'lg', flat: true, css: { margin: '0px' } },
+          ],
+        });
+    "};
+    for props in [
+        "{}",
+        "{ size: 'sm' }",
+        "{ size: 'lg' }",
+        "{ flat: true }",
+        "{ size: 'sm', flat: true }",
+        "{ size: 'lg', flat: true }",
+    ] {
+        let source = format!(
+            "import {{ css }} from '@panda/css';\nimport {{ button }} from './button';\nexport const call = button({props});\nexport const merged = css(button.raw({props}));\n"
+        );
+        let output =
+            super::common::transform_cross_file("src/a.tsx", &source, &[("src/button.ts", button)]);
+        let classes = |name: &str| {
+            let prefix = format!("export const {name} = \"");
+            let line = output
+                .code
+                .lines()
+                .find_map(|line| line.strip_prefix(&prefix));
+            let mut classes = line
+                .unwrap_or_else(|| panic!("{name} didn't fold: {}", output.code))
+                .trim_end_matches("\";")
+                .split(' ')
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            classes.sort();
+            classes
+        };
+        assert_eq!(classes("call"), classes("merged"), "{props}");
+    }
+}
+
+#[test]
 fn guards_base_classes_a_variant_replaces() {
     let source = indoc! {r"
         import { cva } from '@panda/css';
