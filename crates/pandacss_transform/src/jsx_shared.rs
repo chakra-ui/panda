@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use pandacss_config::JsxFramework;
-use pandacss_extractor::{ExtractedJsx, JsxKind, StyleTree};
+use pandacss_extractor::{ExtractedJsx, JsxKind, StyleSpread, StyleTree, always_overrides};
 use pandacss_literal::Literal;
 
 use pandacss_system::PatternTransformFn;
@@ -60,6 +60,9 @@ pub(super) fn plan_class_name(
     helper_cx: HelperCxMode,
     mut pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<ClassNamePrint> {
+    if css_prop_needs_runtime(jsx) {
+        return None;
+    }
     let class_attr = system.extractor_config().class_attribute;
     let lowered = match jsx.style.as_ref() {
         Some(tree) if style_lower::style_tree_has_rewrite_sites(tree) => {
@@ -103,6 +106,43 @@ pub(super) fn plan_class_name(
     Some(merge_class_name_fragments(
         class_attr, helper_cx, existing, classes,
     ))
+}
+
+fn css_prop_needs_runtime(jsx: &ExtractedJsx) -> bool {
+    let Some(StyleTree::Object(object)) = jsx.style.as_ref() else {
+        return false;
+    };
+    object
+        .entries
+        .iter()
+        .any(|(key, value)| key == "css" && css_layer_needs_runtime(value, false))
+}
+
+fn css_layer_needs_runtime(tree: &StyleTree, in_branch: bool) -> bool {
+    match tree {
+        StyleTree::OpenWithFallback { .. } | StyleTree::Branches(_) => !always_overrides(tree),
+        StyleTree::Object(object) => {
+            object
+                .entries
+                .iter()
+                .any(|(_, value)| css_layer_needs_runtime(value, in_branch))
+                || object
+                    .spreads
+                    .iter()
+                    .any(|spread| matches!(spread, StyleSpread::OpenWithFallback { .. }))
+        }
+        StyleTree::And { value, .. } => css_layer_needs_runtime(value, true),
+        StyleTree::Ternary {
+            consequent,
+            alternate,
+            ..
+        } => css_layer_needs_runtime(consequent, true) || css_layer_needs_runtime(alternate, true),
+        StyleTree::Array(items) => items.iter().any(|item| {
+            (in_branch && style_lower::style_tree_has_rewrite_sites(item))
+                || css_layer_needs_runtime(item, in_branch)
+        }),
+        _ => false,
+    }
 }
 
 fn top_level_ternary(expr: &ClassExpr) -> Option<super::helper::ClassNameTernary> {

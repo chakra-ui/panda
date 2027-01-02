@@ -69,6 +69,16 @@ impl Literal {
         }
     }
 
+    #[must_use]
+    pub fn or_absent(self) -> Self {
+        match self {
+            Self::Conditional(branches) if branches.contains(&Self::Null) => {
+                Self::Conditional(branches)
+            }
+            value => value.combine_alternative(Self::Null),
+        }
+    }
+
     fn combine_alternative(self, other: Self) -> Self {
         let mut branches = match self {
             Self::Conditional(existing) => existing,

@@ -549,6 +549,33 @@ fn inspection_descends_array_css_prop() {
 }
 
 #[test]
+fn inspection_descends_conditional_css_prop_layers() {
+    for condition in [
+        "on && { p: '4' }",
+        "on ? { p: '4' } : null",
+        "[on && { p: '4' }]",
+    ] {
+        let source = format!(
+            "import {{ Box }} from '@panda/jsx'\nconst el = <Box css={{[{{ color: 'red.500' }}, {condition}]}} />"
+        );
+        let result = inspect_file_source(&system(), "a.tsx", &source);
+        let names = result
+            .style_entries
+            .iter()
+            .filter_map(|entry| entry.path.last().cloned())
+            .collect::<Vec<_>>();
+        assert_eq!(names, ["color", "p"], "{condition}");
+        assert!(
+            result.usages.iter().any(|usage| {
+                matches!(usage.kind, pandacss_compiler::UsageKind::Property)
+                    && usage.name == "padding"
+            }),
+            "{condition}"
+        );
+    }
+}
+
+#[test]
 fn framework_template_style_entries_are_fixable() {
     let result = inspect_file_source(
         &system(),
