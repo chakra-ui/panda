@@ -214,6 +214,104 @@ fn css_prop_with_an_unknown_layer_stays_at_runtime() {
 }
 
 edge_snapshot!(
+    css_prop_layers_that_set_the_same_property_keep_the_last_one,
+    transform_jsx(
+        "src/app.tsx",
+        indoc! {r#"
+            import { Box } from '@panda/jsx';
+            export const el = <Box css={[{ color: 'red' }, a && { color: 'blue' }, b && { color: 'green' }]} />;
+        "#},
+    ),
+    @r#"export const el = <div className={a ? (b ? "color_green" : "color_blue") : b ? "color_green" : "color_red"} />;"#
+);
+
+edge_snapshot!(
+    css_prop_layer_overrides_a_base_repeated_by_another_layer,
+    transform_jsx(
+        "src/app.tsx",
+        indoc! {r#"
+            import { Box } from '@panda/jsx';
+            export const el = <Box css={[{ color: 'red' }, a && { color: 'blue' }, b && { padding: '1' }]} />;
+        "#},
+    ),
+    @r#"export const el = <div className={a ? (b ? "color_blue padding_1" : "color_blue") : b ? "color_red padding_1" : "color_red"} />;"#
+);
+
+edge_snapshot!(
+    css_prop_layers_with_the_same_condition_keep_the_last_one,
+    transform_jsx(
+        "src/app.tsx",
+        indoc! {r#"
+            import { Box } from '@panda/jsx';
+            export const el = <Box css={[a && { _hover: { color: 'blue' } }, b && { _hover: { color: 'green' } }]} />;
+        "#},
+    ),
+    @r#"export const el = <div className={a ? (b ? "hover:color_green" : "hover:color_blue") : b ? "hover:color_green" : ""} />;"#
+);
+
+edge_snapshot!(
+    css_prop_layer_replaces_a_responsive_value_from_another_layer,
+    transform_jsx(
+        "src/app.tsx",
+        indoc! {r#"
+            import { Box } from '@panda/jsx';
+            export const el = <Box css={[a && { padding: { md: '2' } }, b && { padding: '3' }]} />;
+        "#},
+    ),
+    @r#"export const el = <div className={a ? (b ? "padding_3" : "md:padding_2") : b ? "padding_3" : ""} />;"#
+);
+
+edge_snapshot!(
+    css_prop_layers_keep_a_condition_separate_from_the_plain_property,
+    transform_jsx(
+        "src/app.tsx",
+        indoc! {r#"
+            import { Box } from '@panda/jsx';
+            export const el = <Box css={[a && { _hover: { color: 'blue' } }, b && { color: 'green' }]} />;
+        "#},
+    ),
+    @r#"export const el = <div className={(a ? "hover:color_blue" : "") + (b ? " color_green" : "")} />;"#
+);
+
+edge_snapshot!(
+    independent_css_prop_layers_stay_separate,
+    transform_jsx(
+        "src/app.tsx",
+        indoc! {r#"
+            import { Box } from '@panda/jsx';
+            export const el = <Box css={[{ margin: '1' }, a && { color: 'blue' }, b && { padding: '1' }]} />;
+        "#},
+    ),
+    @r#"export const el = <div className={"margin_1" + (a ? " color_blue" : "") + (b ? " padding_1" : "")} />;"#
+);
+
+#[test]
+fn css_prop_layers_past_the_combination_limit_stay_at_runtime() {
+    let element = "<Box css={[a && { color: 'red' }, b && { color: 'blue' }, c && { color: 'green' }, d && { color: 'pink' }, e && { color: 'gray' }]} />";
+    let output = transform_jsx(
+        "src/app.tsx",
+        &format!("import {{ Box }} from '@panda/jsx';\nexport const el = {element};"),
+    );
+    assert!(output.code.contains(element), "{}", output.code);
+}
+
+#[test]
+fn css_prop_layer_with_an_inner_condition_stays_at_runtime() {
+    for layer in [
+        "open && { color: dark ? 'black' : 'blue' }",
+        "open && { _hover: { color: dark ? 'black' : 'blue' } }",
+        "open && { ...(dark && { color: 'black' }) }",
+    ] {
+        let element = format!("<Box css={{[{layer}]}} />");
+        let output = transform_jsx(
+            "src/app.tsx",
+            &format!("import {{ Box }} from '@panda/jsx';\nexport const el = {element};"),
+        );
+        assert!(output.code.contains(&element), "{}", output.code);
+    }
+}
+
+edge_snapshot!(
     css_prop_with_a_scalar_fallback_keeps_one_class_per_property,
     transform_jsx(
         "src/app.tsx",

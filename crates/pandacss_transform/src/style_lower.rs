@@ -1,5 +1,6 @@
 //! Lower extract-time [`StyleTree`] to class string expressions (no source re-parse).
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 
 use rustc_hash::FxHashSet;
@@ -13,6 +14,7 @@ use pandacss_shared::Span;
 use pandacss_system::PatternTransformFn;
 use pandacss_system::System;
 
+use super::css_keys::StylePaths;
 use super::js;
 use super::resolve::{classes_for_css_args, span_slice};
 
@@ -52,9 +54,12 @@ impl LowerTarget<'_> {
         system: &System,
         lit: Literal,
         pattern_transform: Option<&mut PatternTransformFn<'_>>,
-    ) -> Option<String> {
-        let classes = match self {
-            Self::Css => classes_for_css_args(system, &[Some(lit)])?,
+    ) -> Option<(String, Option<Literal>)> {
+        let (classes, styles) = match self {
+            Self::Css => (
+                classes_for_css_args(system, &[Some(lit.clone())])?,
+                Some(lit),
+            ),
             Self::CssArgs => {
                 let Literal::Object(entries) = lit else {
                     return None;
@@ -71,7 +76,7 @@ impl LowerTarget<'_> {
                     .into_iter()
                     .map(|(_, value)| Some(value))
                     .collect::<Vec<_>>();
-                classes_for_css_args(system, &args)?
+                (classes_for_css_args(system, &args)?, None)
             }
             Self::Jsx(jsx) => {
                 let branch_jsx = ExtractedJsx {
@@ -79,18 +84,19 @@ impl LowerTarget<'_> {
                     style: None,
                     ..jsx.clone()
                 };
-                system.class_names_for_jsx_usage(&branch_jsx, pattern_transform)?
+                system.classes_for_jsx_usage(&branch_jsx, pattern_transform)?
             }
-            Self::Recipe(recipe_name) => {
-                system.class_names_for_recipe_call(recipe_name, &[Some(lit)])?
-            }
+            Self::Recipe(recipe_name) => (
+                system.class_names_for_recipe_call(recipe_name, &[Some(lit)])?,
+                None,
+            ),
             Self::SlotRecipe { recipe, slot } => system
                 .class_names_for_slot_recipe_call(recipe, &[Some(lit)])?
                 .into_iter()
                 .find(|(name, _)| name == slot)
-                .map(|(_, classes)| classes)?,
+                .map(|(_, classes)| (classes, None))?,
         };
-        Some(classes.join(" "))
+        Some((classes.join(" "), styles))
     }
 
     /// Whether a branch with no static answer can be emitted as no classes.
@@ -449,12 +455,14 @@ pub(crate) fn lower_style_tree(
         remove_base_path(&mut shared_base, path);
     }
     let mut exprs = Vec::with_capacity(sites.len());
+    let encoded = RefCell::default();
     let ctx = LowerCtx {
         source,
         shared_base: &shared_base,
         full_base: &full_base,
         system,
         target,
+        encoded: &encoded,
     };
     match lower_default_bearing_sites(
         &sites,
@@ -465,20 +473,22 @@ pub(crate) fn lower_style_tree(
     ) {
         SiteLowering::Deferred => return None,
         SiteLowering::Combined(combined) => {
-            // One site keeps the bare ternary the per-site path would print;
-            // several repeat the base in every leaf, so hoist it out.
-            let lowered = if sites.len() == 1 && !target.hoist_single_site() {
-                combined
-            } else {
-                hoist_into_join(vec![combined])
-            };
-            return Some(prune_empty(lowered));
+            return Some(finish_combined(combined, sites.len(), target));
         }
         SiteLowering::PerSite => {}
     }
 
+    let mut site_styles = Vec::with_capacity(sites.len());
     for site in &sites {
         exprs.push(lower_site(site, &ctx, &mut pattern_transform)?);
+        site_styles.push(encoded.take());
+    }
+    if sites_override_each_other(system, &site_styles) {
+        if combination_leaves(&sites) > MAX_COMBINATION_LEAVES {
+            return None;
+        }
+        let combined = lower_combinations(&sites, &shared_base, &ctx, &mut pattern_transform)?;
+        return Some(finish_combined(combined, sites.len(), target));
     }
 
     let lowered = if exprs.len() == 1 && !target.hoist_single_site() {
@@ -487,6 +497,29 @@ pub(crate) fn lower_style_tree(
         hoist_into_join(exprs)
     };
     Some(prune_empty(lowered))
+}
+
+/// One site keeps the bare ternary the per-site path would print; several
+/// repeat the base in every leaf, so hoist it out.
+fn finish_combined(combined: ClassExpr, site_count: usize, target: LowerTarget<'_>) -> ClassExpr {
+    prune_empty(if site_count == 1 && !target.hoist_single_site() {
+        combined
+    } else {
+        hoist_into_join(vec![combined])
+    })
+}
+
+fn sites_override_each_other(system: &System, site_styles: &[Vec<Literal>]) -> bool {
+    if site_styles.len() < 2 {
+        return false;
+    }
+    let mut paths = StylePaths::default();
+    for (site, styles) in site_styles.iter().enumerate() {
+        for style in styles {
+            paths.insert(site, &system.resolved_style_literal(style));
+        }
+    }
+    paths.has_override()
 }
 
 /// How a site set has to be lowered.
@@ -559,13 +592,8 @@ fn lower_combinations(
     pattern_transform: &mut Option<&mut PatternTransformFn<'_>>,
 ) -> Option<ClassExpr> {
     let Some((site, rest)) = sites.split_first() else {
-        return encode_literal_object(
-            ctx.system,
-            entries,
-            ctx.target,
-            pattern_transform.as_deref_mut(),
-        )
-        .map(ClassExpr::Lit);
+        return encode_literal_object(ctx, entries, pattern_transform.as_deref_mut())
+            .map(ClassExpr::Lit);
     };
 
     match site {
@@ -795,7 +823,7 @@ fn lower_arm_combinations(
             return lower_combinations(&sites, &next, &nested_ctx, pattern_transform);
         }
     }
-    apply_branch(&mut next, path, project_literal(arm)?);
+    apply_branch(&mut next, path, arm_literal(arm)?);
     lower_combinations(rest, &next, ctx, pattern_transform)
 }
 
@@ -1180,6 +1208,7 @@ struct LowerCtx<'a> {
     full_base: &'a [(String, Literal)],
     system: &'a System,
     target: LowerTarget<'a>,
+    encoded: &'a RefCell<Vec<Literal>>,
 }
 
 fn ternary(test: String, yes: ClassExpr, no: ClassExpr) -> ClassExpr {
@@ -1245,21 +1274,11 @@ fn lower_property_and(
     pattern_transform: &mut Option<&mut PatternTransformFn<'_>>,
 ) -> Option<ClassExpr> {
     let test_src = span_slice(ctx.source, test)?.to_owned();
-    let lit = project_literal(value)?;
+    let lit = arm_literal(value)?;
     let mut truthy = ctx.shared_base.to_vec();
     apply_branch(&mut truthy, path, lit);
-    let yes = encode_literal_object(
-        ctx.system,
-        &truthy,
-        ctx.target,
-        pattern_transform.as_deref_mut(),
-    )?;
-    let no = encode_literal_object(
-        ctx.system,
-        ctx.shared_base,
-        ctx.target,
-        pattern_transform.as_deref_mut(),
-    )?;
+    let yes = encode_literal_object(ctx, &truthy, pattern_transform.as_deref_mut())?;
+    let no = encode_literal_object(ctx, ctx.shared_base, pattern_transform.as_deref_mut())?;
     Some(ternary(test_src, ClassExpr::Lit(yes), ClassExpr::Lit(no)))
 }
 
@@ -1332,15 +1351,10 @@ fn lower_property_arm(
         let no = lower_property_arm(path, alternate, ctx, pattern_transform)?;
         return Some(ternary(test_src, yes, no));
     }
-    let lit = project_literal(arm)?;
+    let lit = arm_literal(arm)?;
     let mut next = ctx.shared_base.to_vec();
     apply_branch(&mut next, path, lit);
-    let classes = encode_literal_object(
-        ctx.system,
-        &next,
-        ctx.target,
-        pattern_transform.as_deref_mut(),
-    )?;
+    let classes = encode_literal_object(ctx, &next, pattern_transform.as_deref_mut())?;
     Some(ClassExpr::Lit(classes))
 }
 
@@ -1500,7 +1514,7 @@ fn encode_spread_branch(
     pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<String> {
     let next = spread_branch_entries(ctx, path, affected, branch, overridden, ctx.shared_base)?;
-    encode_literal_object(ctx.system, &next, ctx.target, pattern_transform)
+    encode_literal_object(ctx, &next, pattern_transform)
 }
 
 /// The entries a spread branch resolves to, layered over `base`.
@@ -1512,6 +1526,9 @@ fn spread_branch_entries(
     overridden: &[String],
     base: &[(String, Literal)],
 ) -> Option<Vec<(String, Literal)>> {
+    if style_tree_has_runtime_branch(branch) {
+        return None;
+    }
     let branch_obj = match project_literal(branch) {
         Some(Literal::Object(entries)) => entries
             .into_iter()
@@ -1588,25 +1605,35 @@ fn affected_keys_from_arm(tree: &StyleTree) -> HashSet<String> {
     keys
 }
 
+fn arm_literal(arm: &StyleTree) -> Option<Literal> {
+    if style_tree_has_runtime_branch(arm) {
+        return None;
+    }
+    project_literal(arm)
+}
+
 fn encode_tree(
     system: &System,
     tree: &StyleTree,
     target: LowerTarget<'_>,
     pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<String> {
-    target.encode(system, project_literal(tree)?, pattern_transform)
+    target
+        .encode(system, arm_literal(tree)?, pattern_transform)
+        .map(|(classes, _)| classes)
 }
 
 fn encode_literal_object(
-    system: &System,
+    ctx: &LowerCtx<'_>,
     entries: &[(String, Literal)],
-    target: LowerTarget<'_>,
     pattern_transform: Option<&mut PatternTransformFn<'_>>,
 ) -> Option<String> {
-    match target.encode(system, Literal::Object(entries.to_vec()), pattern_transform) {
-        Some(classes) => Some(classes),
-        None => target.unresolved_branch_is_empty().then(String::new),
-    }
+    let literal = Literal::Object(entries.to_vec());
+    let Some((classes, styles)) = ctx.target.encode(ctx.system, literal, pattern_transform) else {
+        return ctx.target.unresolved_branch_is_empty().then(String::new);
+    };
+    ctx.encoded.borrow_mut().extend(styles);
+    Some(classes)
 }
 
 fn apply_branch(entries: &mut Vec<(String, Literal)>, path: &[PathSeg], branch: Literal) {

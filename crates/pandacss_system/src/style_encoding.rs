@@ -178,20 +178,8 @@ impl System {
             }
         }
 
-        // Mirrors `resolveStyleArgs` -> `mergeProps`: normalize, then merge with
-        // the css prop last. Encoding the halves apart would emit a class for
-        // each and leave the winner to the sheet's order.
         if css_always_applies {
-            let normalizer = StyleNormalizer::new(self.utility.as_ref(), &self.breakpoints, policy);
-            let base = normalizer.normalize(&Literal::Object(rest)).into_owned();
-            let layers: Vec<Literal> = css_layers
-                .iter()
-                .map(|layer| normalizer.normalize(layer).into_owned())
-                .collect();
-            let mut objects = Vec::with_capacity(layers.len() + 1);
-            objects.push(&base);
-            objects.extend(layers.iter());
-            let merged = merge_style_props(&objects);
+            let merged = self.merge_css_layers(rest, &css_layers, policy);
             if !matches!(&merged, Literal::Object(entries) if entries.is_empty()) {
                 self.process_atomic(encoder, &merged, policy);
             }
@@ -205,6 +193,41 @@ impl System {
         if !rest.is_empty() {
             self.process_atomic(encoder, &Literal::Object(rest), policy);
         }
+    }
+
+    /// Mirrors `resolveStyleArgs` -> `mergeProps`: normalize, then merge with the
+    /// css prop last. Encoding the halves apart would emit a class for each and
+    /// leave the winner to the sheet's order.
+    fn merge_css_layers(
+        &self,
+        base: Vec<(String, Literal)>,
+        css_layers: &[Literal],
+        policy: ShorthandPolicy,
+    ) -> Literal {
+        let normalizer = StyleNormalizer::new(self.utility.as_ref(), &self.breakpoints, policy);
+        let base = normalizer.normalize(&Literal::Object(base)).into_owned();
+        let layers: Vec<Literal> = css_layers
+            .iter()
+            .map(|layer| normalizer.normalize(layer).into_owned())
+            .collect();
+        let mut objects = Vec::with_capacity(layers.len() + 1);
+        objects.push(&base);
+        objects.extend(layers.iter());
+        merge_style_props(&objects)
+    }
+
+    #[must_use]
+    pub fn resolved_style_literal(&self, style: &Literal) -> Literal {
+        let mut base = Vec::new();
+        let mut css_layers = Vec::new();
+        for (key, value) in literal_entries(style).into_iter().flatten() {
+            if key == "css" {
+                collect_css_prop_layers(value, &mut css_layers);
+            } else {
+                base.push((key.clone(), value.clone()));
+            }
+        }
+        self.merge_css_layers(base, &css_layers, ShorthandPolicy::UserFacing)
     }
 
     pub(crate) fn process_nested_css_prop(
@@ -420,6 +443,16 @@ impl System {
         jsx: &ExtractedJsx,
         pattern_transform: Option<&mut PatternTransformFn<'_>>,
     ) -> Option<Vec<String>> {
+        self.classes_for_jsx_usage(jsx, pattern_transform)
+            .map(|(classes, _)| classes)
+    }
+
+    #[must_use]
+    pub fn classes_for_jsx_usage(
+        &self,
+        jsx: &ExtractedJsx,
+        pattern_transform: Option<&mut PatternTransformFn<'_>>,
+    ) -> Option<(Vec<String>, Option<Literal>)> {
         let compiled = self;
         let data = &jsx.data;
         let entries = literal_entries(data)?;
@@ -442,20 +475,25 @@ impl System {
                         classes.extend(recipe_classes);
                     }
                 }
-                if let Some(style_props) = compiled
+                let style_props = compiled
                     .recipes
-                    .style_props_for_recipes(&recipe_names, data)
-                    && let Some(atomic) = self.class_names_for_style_literal(&style_props)
+                    .style_props_for_recipes(&recipe_names, data);
+                if let Some(style_props) = &style_props
+                    && let Some(atomic) = self.class_names_for_style_literal(style_props)
                 {
                     classes.extend(atomic);
                 }
-                (!classes.is_empty()).then_some(classes)
+                (!classes.is_empty()).then_some((classes, style_props))
             }
             JsxKind::Pattern => {
                 let resolved = compiled.patterns.styles(&jsx.name, data, pattern_transform);
-                self.class_names_for_style_literal(&resolved.ok()??.styles)
+                let styles = resolved.ok()??.styles;
+                Some((self.class_names_for_style_literal(&styles)?, Some(styles)))
             }
-            JsxKind::Factory | JsxKind::Component => self.class_names_for_style_literal(data),
+            JsxKind::Factory | JsxKind::Component => Some((
+                self.class_names_for_style_literal(data)?,
+                Some(data.clone()),
+            )),
         }
     }
 }

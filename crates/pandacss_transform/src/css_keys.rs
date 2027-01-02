@@ -4,12 +4,65 @@ use pandacss_encoder::Encoder;
 use pandacss_extractor::{StyleObject, StyleSpread, StyleTree, project_literal};
 use pandacss_literal::Literal;
 use pandacss_utility::ShorthandPolicy;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use pandacss_system::System;
 
 type StyleKey = (String, Vec<Box<str>>);
-pub(super) type StyleKeys = FxHashSet<StyleKey>;
+
+#[derive(Debug, Default)]
+pub(super) struct StyleKeys {
+    atoms: FxHashSet<StyleKey>,
+    styles: Vec<Literal>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct StylePaths(FxHashMap<Vec<String>, Vec<(usize, Literal)>>);
+
+impl StylePaths {
+    pub(super) fn insert(&mut self, owner: usize, style: &Literal) {
+        self.collect(owner, style, &mut Vec::new());
+    }
+
+    fn collect(&mut self, owner: usize, value: &Literal, path: &mut Vec<String>) {
+        if let Literal::Object(entries) = value {
+            for (key, value) in entries {
+                path.push(key.clone());
+                self.collect(owner, value, path);
+                path.pop();
+            }
+            return;
+        }
+        if let Literal::Conditional(branches) = value {
+            for branch in branches {
+                self.collect(owner, branch, path);
+            }
+            return;
+        }
+        let values = self.0.entry(path.clone()).or_default();
+        if !values.iter().any(|(o, v)| *o == owner && v == value) {
+            values.push((owner, value.clone()));
+        }
+    }
+
+    pub(super) fn has_override(&self) -> bool {
+        self.0.iter().any(|(path, values)| {
+            let replaced = values.iter().enumerate().any(|(index, (owner, value))| {
+                values[index + 1..]
+                    .iter()
+                    .any(|(other, next)| other != owner && next != value)
+            });
+            replaced
+                || (1..path.len()).any(|end| {
+                    self.0.get(&path[..end]).is_some_and(|parents| {
+                        parents
+                            .iter()
+                            .any(|(parent, _)| values.iter().any(|(owner, _)| owner != parent))
+                    })
+                })
+        })
+    }
+}
 
 /// Values do not affect merge conflicts. Encode marker values through the same
 /// normalizer as real styles to resolve shorthands and responsive conditions.
@@ -17,7 +70,8 @@ pub(super) type StyleKeys = FxHashSet<StyleKey>;
 pub(super) fn style_keys(system: &System, tree: &StyleTree) -> Option<StyleKeys> {
     let literal = project_literal(&marker_tree(tree)?)?;
     let mut keys = StyleKeys::default();
-    collect_keys(system, &literal, &mut Vec::new(), &mut keys)?;
+    collect_keys(system, &literal, &mut Vec::new(), &mut keys.atoms)?;
+    collect_styles(system, literal, &mut keys.styles);
     Some(keys)
 }
 
@@ -25,7 +79,7 @@ fn collect_keys(
     system: &System,
     value: &Literal,
     path: &mut Vec<String>,
-    keys: &mut StyleKeys,
+    keys: &mut FxHashSet<StyleKey>,
 ) -> Option<()> {
     match value {
         Literal::Object(entries) => {
@@ -71,12 +125,34 @@ fn collect_keys(
     Some(())
 }
 
+fn collect_styles(system: &System, value: Literal, styles: &mut Vec<Literal>) {
+    match value {
+        Literal::Array(items) | Literal::Conditional(items) => {
+            for item in items {
+                collect_styles(system, item, styles);
+            }
+        }
+        Literal::Object(_) => styles.push(system.resolved_style_literal(&value)),
+        _ => {}
+    }
+}
+
 #[must_use]
 pub(super) fn insert_disjoint(keys: &mut StyleKeys, next: StyleKeys) -> Option<()> {
-    if !keys.is_disjoint(&next) {
+    if !keys.atoms.is_disjoint(&next.atoms) {
         return None;
     }
-    keys.extend(next);
+    let mut paths = StylePaths::default();
+    for (owner, styles) in [&keys.styles, &next.styles].into_iter().enumerate() {
+        for style in styles {
+            paths.insert(owner, style);
+        }
+    }
+    if paths.has_override() {
+        return None;
+    }
+    keys.atoms.extend(next.atoms);
+    keys.styles.extend(next.styles);
     Some(())
 }
 
