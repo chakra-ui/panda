@@ -148,8 +148,10 @@ export interface ExtendableGlobalFontface {
 /* -----------------------------------------------------------------------------
  * Jsx style props
  * -----------------------------------------------------------------------------*/
+type CssProp = SystemStyleObject | undefined | null | false | CssProp[]
+
 interface WithCss {
-  css?: SystemStyleObject | SystemStyleObject[]
+  css?: CssProp
 }
 
 export type JsxStyleProps = SystemStyleObject & WithCss

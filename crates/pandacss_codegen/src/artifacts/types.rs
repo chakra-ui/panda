@@ -992,8 +992,10 @@ fn jsx_style_type_parts(mode: JsxStylePropsConfig) -> Vec<String> {
     };
 
     vec![format!(
-        r#"interface WithCss {{
-  css?: SystemStyleObject | SystemStyleObject[]
+        r#"type CssProp = SystemStyleObject | undefined | null | false | CssProp[]
+
+interface WithCss {{
+  css?: CssProp
 }}
 
 export type JsxStyleProps = {jsx_style_props}
