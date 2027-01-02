@@ -61,6 +61,10 @@ export interface CompilerOptions {
    * Defaults to true; enables token/import folding across files.
    */
   crossFile?: boolean
+  /**
+   * Folders of generated runtime the source transform skips, besides `outdir`.
+   */
+  generatedDirs?: string[]
   callbacks?: ProjectCallbacks
   hooks?: ProjectHooks
 }

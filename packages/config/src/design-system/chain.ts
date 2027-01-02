@@ -6,7 +6,7 @@ import {
 } from '@pandacss/compiler-shared'
 import type { ImportMapInput, ImportMapOption, UserConfig } from '@pandacss/types'
 import { readFileSync, statSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createConfigDiagnostic, createConfigError, PandaError } from '../error'
 import { resolveFrom, type ResolveOutcome } from '../resolve'
@@ -14,6 +14,7 @@ import { ensureConfigObject, errorMessage, isPlainObject, type ExtendableConfig 
 import type { DesignSystemOverlayInput } from './overlay-input'
 import { nearestPackageJson } from './package'
 
+const GENERATED_DIRS = ['css', 'jsx', 'patterns', 'recipes']
 const SPECIFIER_PROTOCOL = /^([a-z][a-z0-9+.-]*):/i
 
 export interface ResolvedDesignSystem {
@@ -28,6 +29,8 @@ export interface ResolvedDesignSystem {
   patternNames: string[]
   importMap?: DesignSystemManifest['importMap']
   packageExports?: Record<string, unknown>
+  /** Folders of the package's generated runtime. */
+  generatedDirs?: string[]
   optionMismatch?: string[]
 }
 
@@ -314,6 +317,8 @@ async function loadManifestLevel(
   const parent =
     typeof manifest.designSystem === 'string' && manifest.designSystem.length > 0 ? manifest.designSystem : undefined
   const packageExports = readPackageExports(manifestPath)
+  // The runtime may be a dependency only the library can see, so resolve it from there.
+  const generatedDirs = resolveGeneratedDirs(manifest.importMap?.css ?? `${spec}/css`, dirname(manifestPath))
 
   return {
     parent,
@@ -331,8 +336,31 @@ async function loadManifestLevel(
         patternNames: [],
         ...(manifest.importMap ? { importMap: manifest.importMap } : {}),
         ...(packageExports ? { packageExports } : {}),
+        generatedDirs,
       },
     },
+  }
+}
+
+/**
+ * Only the folders codegen owns: a library may build its own components into the same outdir.
+ * `css` and `helpers` must share a root, or the exports don't point at generated files.
+ */
+function resolveGeneratedDirs(cssSpecifier: string, fromDir: string): string[] {
+  const css = tryResolveFrom(cssSpecifier, fromDir)
+  const helpers = tryResolveFrom(cssSpecifier.replace(/\/css$/, '/helpers'), fromDir)
+  if (!css || !helpers) return []
+
+  const root = dirname(helpers)
+  return dirname(css) === join(root, 'css') ? GENERATED_DIRS.map((dir) => join(root, dir)) : []
+}
+
+function tryResolveFrom(specifier: string, fromDir: string): string | undefined {
+  try {
+    const outcome = resolveFrom(specifier, fromDir)
+    return outcome.kind === 'resolved' ? outcome.path : undefined
+  } catch {
+    return undefined
   }
 }
 

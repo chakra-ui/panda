@@ -346,6 +346,20 @@ It should not know:
 - how webpack injects a synthetic module
 - how Rollup caches module loads
 
+## Generated files are never transformed
+
+A bundler also hands the transform Panda's own runtime, whose `css(resolve(props))` calls look like authored dynamic
+calls. `transformSource` returns these files untouched:
+
+- everything in the app's `outdir`
+- the `css`, `jsx`, `patterns`, and `recipes` folders of each design system in the chain
+
+`@pandacss/config` finds the design-system folders from the manifest's `importMap.css` and its sibling `helpers` export,
+then passes them to the compiler as `generatedDirs`. Only those four folders are skipped, because a library can build its
+own components into the same outdir. If `css` and `helpers` don't share a root, nothing is skipped.
+
+Packages wired through `importMap` alone aren't covered: its entries are substrings to match, not resolvable packages.
+
 ## Host plugins vs transformer options
 
 Bundler plugins (`@pandacss/vite`, `@pandacss/webpack`, `@pandacss/rollup`) default to CSS injection, codegen, and

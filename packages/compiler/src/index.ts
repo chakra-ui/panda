@@ -225,8 +225,8 @@ function toDesignSystemBinding(
 }
 
 function toNativeOptions(options: CompilerOptions | undefined): NativeCompilerOptions | undefined {
-  if (!options || options.crossFile === undefined) return undefined
-  return { crossFile: options.crossFile }
+  if (!options) return undefined
+  return { crossFile: options.crossFile, generatedDirs: options.generatedDirs }
 }
 
 function createUtilityValuesCallbacks(callbacks: ProjectCallbacks): ProjectCallbacks['utility.values'] | undefined {

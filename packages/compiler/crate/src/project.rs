@@ -19,12 +19,13 @@ mod transforms;
 
 use napi_derive::napi;
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use crate::Diagnostic;
 use napi::bindgen_prelude::{Env, FnArgs, FunctionRef};
 use pandacss_compiler::{LoadedSystem, TransformCache};
 use pandacss_config::UserConfig;
-use pandacss_fs::OsPathSystem;
+use pandacss_fs::{OsPathSystem, PathSystem};
 
 use self::interop::apply_project_options;
 use self::transforms::resolve_utility_values_callbacks;
@@ -75,6 +76,8 @@ pub struct ProjectOptions {
     /// When `true` (default), construct a `CrossFileResolver` over the
     /// native filesystem. Set to `false` to disable cross-file folding.
     pub cross_file: Option<bool>,
+    /// Generated runtime folders the source transform skips, besides `outdir`.
+    pub generated_dirs: Option<Vec<String>>,
 }
 
 /// Glob overrides for `scan`. Omitted fields fall back to the
@@ -241,6 +244,8 @@ pub struct Compiler {
     paths: OsPathSystem,
     /// Compiled source globs for `isSourceFile`; the config never changes for one `Compiler`.
     source_globs: pandacss_fs::SourceGlobs,
+    /// `outdir` plus the generated folders of consumed design systems.
+    generated_dirs: Vec<PathBuf>,
 }
 
 /// JS utility transform ref: `(resolvedValue, originalValue) -> styleObject`.
@@ -305,7 +310,10 @@ impl Compiler {
         crate::init_tracing();
         let config: serde_json::Value = serde_json::from_str(&config)
             .map_err(|err| napi::Error::from_reason(format!("invalid config JSON: {err}")))?;
-        let opts = options.unwrap_or(ProjectOptions { cross_file: None });
+        let opts = options.unwrap_or(ProjectOptions {
+            cross_file: None,
+            generated_dirs: None,
+        });
         let LoadedSystem {
             system,
             user_config,
@@ -323,6 +331,10 @@ impl Compiler {
         let project = pandacss_project::Project::new(system);
         let fs = pandacss_fs::OsFileSystem::default();
         let source_globs = pandacss_compiler::source_globs(&user_config);
+        let outdir = OsPathSystem.resolve(&user_config.cwd, user_config.outdir());
+        let generated_dirs = std::iter::once(PathBuf::from(outdir))
+            .chain(opts.generated_dirs.iter().flatten().map(PathBuf::from))
+            .collect();
         Ok(Self {
             inner: apply_project_options(project, &opts, &fs),
             config: config_snapshot,
@@ -331,6 +343,7 @@ impl Compiler {
             fs,
             paths: OsPathSystem,
             source_globs,
+            generated_dirs,
         })
     }
 }

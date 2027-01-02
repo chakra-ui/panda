@@ -32,13 +32,13 @@ export function treeshakeDesignSystemEnabled(config: LoadConfigResult['config'])
 }
 
 export function createProjectFromLoadedConfig(loaded: LoadConfigResult): Project {
-  const compiler = createCompilerFromSnapshot({
-    config: loaded.config,
-    callbacks: loaded.callbacks,
-    hooks: loaded.hooks,
-  })
+  const chain = loaded.metadata?.designSystem
+  const compiler = createCompilerFromSnapshot(
+    { config: loaded.config, callbacks: loaded.callbacks, hooks: loaded.hooks },
+    { generatedDirs: chain?.flatMap((ds) => ds.generatedDirs ?? []) },
+  )
   const hydrated = hydrateDesignSystem(compiler, {
-    chain: loaded.metadata?.designSystem,
+    chain,
     consumerTokenPaths: loaded.metadata?.userTokenPaths ?? [],
     treeshake: treeshakeDesignSystemEnabled(loaded.config),
   })

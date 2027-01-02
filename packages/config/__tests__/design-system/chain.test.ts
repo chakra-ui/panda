@@ -52,6 +52,47 @@ describe('resolveAuthoredPresets / designSystem', () => {
 
   afterAll(() => rmSync(cwd, { recursive: true, force: true }))
 
+  test.each([
+    { name: '@acme/generated', css: './dist/css/index.mjs', expected: ['css', 'jsx', 'patterns', 'recipes'] },
+    { name: '@acme/custom-folder', css: './src/css/index.mjs', expected: [] },
+    { name: '@acme/custom-entry', css: './dist/index.mjs', expected: [] },
+  ])('finds the generated folders when css is exported from $css', async ({ name, css, expected }) => {
+    writeDesignSystemPackage({
+      cwd,
+      name,
+      packageJson: { exports: { './panda/*': './panda/*', './css': css, './helpers': './dist/helpers.mjs' } },
+    })
+    const root = moduleDir(cwd, name)
+    writeFileTree(root, { [css]: '', 'dist/helpers.mjs': '' })
+
+    const { metadata } = await resolveAuthoredPresets({ designSystem: name }, cwd)
+    const dirs = metadata?.designSystem?.[0]?.generatedDirs ?? []
+
+    expect(toRelativePaths(root, dirs)).toEqual(expected.map((dir) => `dist/${dir}`))
+  })
+
+  test('finds the generated folders when the runtime is a separate package', async () => {
+    writeDesignSystemPackage({
+      cwd,
+      name: '@acme/react',
+      manifest: { importMap: { css: '@acme/styled-system/css' } },
+    })
+    const root = moduleDir(moduleDir(cwd, '@acme/react'), '@acme/styled-system')
+    writeFileTree(root, {
+      'package.json': json({
+        name: '@acme/styled-system',
+        exports: { './css': './css/index.mjs', './helpers': './helpers.mjs' },
+      }),
+      'css/index.mjs': '',
+      'helpers.mjs': '',
+    })
+
+    const { metadata } = await resolveAuthoredPresets({ designSystem: '@acme/react' }, cwd)
+    const dirs = metadata?.designSystem?.[0]?.generatedDirs ?? []
+
+    expect(toRelativePaths(root, dirs)).toEqual(['css', 'jsx', 'patterns', 'recipes'])
+  })
+
   test('merges the published preset under the consuming config', async () => {
     const { config, dependencies } = await resolveAuthoredPresets(
       {

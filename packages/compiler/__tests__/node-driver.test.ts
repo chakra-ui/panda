@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createNodeDriver } from '../src'
+import type { RawCompiler } from '../src/types'
 import { createProject } from './test-utils'
 
 const CONFIG = `import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -1128,6 +1129,71 @@ describe('createNodeDriver designSystem', () => {
       expect(driver.isDesignSystemFile(join(pkg, 'panda', 'lib.json'))).toBe('artifact')
       expect(driver.isDesignSystemFile(join(pkg, 'panda', 'preset.mjs'))).toBe('artifact')
       expect(driver.isDesignSystemFile(join(pkg, 'panda', 'buildinfo.json'))).toBe('artifact')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('leaves generated files of linked design systems alone when transforming source', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'panda-driver-ds-generated-')))
+    const cva = `import { css } from './css.js'\nexport const cva = (config) => (props) => css(config(props))`
+    const component = [
+      "import { css } from './css/index.js'",
+      "export const red = css({ color: 'red' })",
+      'export const dynamic = (styles) => css(styles)',
+    ].join('\n')
+    const library = (root: string, name: string, designSystem?: string) => ({
+      [`${root}/package.json`]: JSON.stringify({
+        name,
+        type: 'module',
+        exports: {
+          './panda/*': './dist/panda/*',
+          './css': './dist/styled-system/css/index.js',
+          './helpers': './dist/styled-system/helpers.js',
+        },
+      }),
+      [`${root}/dist/panda/lib.json`]: JSON.stringify({
+        schemaVersion: 1,
+        name,
+        panda: '^2.0.0',
+        preset: './preset.mjs',
+        buildInfo: './buildinfo.json',
+        designSystem,
+      }),
+      [`${root}/dist/panda/preset.mjs`]: `export default { name: '${name}' }`,
+      [`${root}/dist/panda/buildinfo.json`]: JSON.stringify(buildInfoFrom({})),
+      [`${root}/dist/styled-system/css/index.js`]: "export * from './css.js'",
+      [`${root}/dist/styled-system/css/css.js`]: 'export const css = (styles) => styles',
+      [`${root}/dist/styled-system/css/cva.js`]: cva,
+      [`${root}/dist/styled-system/helpers.js`]: '',
+      [`${root}/dist/styled-system/button.js`]: component,
+    })
+
+    writeFileTree(dir, {
+      'panda.config.ts': "export default { designSystem: '@acme/ui', include: ['App.tsx'] }",
+      'App.tsx': '',
+      ...library('ui', '@acme/ui', '@acme/base'),
+      ...library('base', '@acme/base'),
+    })
+    mkdirSync(join(dir, 'node_modules/@acme'), { recursive: true })
+    symlinkSync(join(dir, 'ui'), join(dir, 'node_modules/@acme/ui'), 'junction')
+    symlinkSync(join(dir, 'base'), join(dir, 'node_modules/@acme/base'), 'junction')
+
+    try {
+      const driver = await createNodeDriver({ cwd: dir })
+      const compiler = driver.compiler as RawCompiler
+
+      for (const root of ['ui', 'base']) {
+        const path = join(dir, root, 'dist/styled-system/css/cva.js')
+        expect(compiler.transformSource({ path, source: cva })).toMatchObject({ code: cva, diagnostics: [] })
+      }
+
+      const authored = compiler.transformSource({
+        path: join(dir, 'ui/dist/styled-system/button.js'),
+        source: component,
+      })
+      expect(authored.code).toContain('export const red = "')
+      expect(authored.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['panda_call_unextractable'])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

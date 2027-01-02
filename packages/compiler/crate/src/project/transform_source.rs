@@ -7,7 +7,6 @@ use crate::convert::convert_diagnostic;
 use napi::bindgen_prelude::Env;
 use napi_derive::napi;
 use pandacss_encoder::AtomValue;
-use pandacss_fs::PathSystem;
 use pandacss_transform::{
     HelperCxMode, TransformMode, TransformOptions, TransformTargets, transform_source,
     transform_source_with,
@@ -57,7 +56,7 @@ impl Compiler {
         env: Env,
         input: TransformSourceInput,
     ) -> TransformSourceResult {
-        if self.is_outdir_file(&input.path) {
+        if self.is_generated_file(&input.path) {
             return unchanged(input.source);
         }
         crate::init_tracing();
@@ -83,13 +82,10 @@ impl Compiler {
         }
     }
 
-    /// Generated runtime under `outdir` is never app source, matching `UserConfig::scan_exclude`.
-    fn is_outdir_file(&self, path: &str) -> bool {
-        let file = path.split('?').next().unwrap_or(path);
-        let outdir = self
-            .paths
-            .resolve(&self.user_config.cwd, self.user_config.outdir());
-        std::path::Path::new(file).starts_with(outdir)
+    /// Generated runtime is never app source, matching `UserConfig::scan_exclude`.
+    fn is_generated_file(&self, path: &str) -> bool {
+        let file = std::path::Path::new(path.split('?').next().unwrap_or(path));
+        self.generated_dirs.iter().any(|dir| file.starts_with(dir))
     }
 
     /// Shared transform path — wires the same pattern/source/utility callbacks as

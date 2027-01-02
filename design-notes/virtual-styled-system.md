@@ -333,6 +333,8 @@ not covered by ui's artifact (see
 
 ## Built vs deferred
 
+- ✅ **Runtime left out of the source transform** — see
+  [Generated files are never transformed](./transformer/README.md#generated-files-are-never-transformed).
 - ✅ **Build info** — produce, hydrate, tree-shake, token identity ([build-info.md](./build-info.md)).
 - ✅ **importMap** as substring arrays — extractor supports multiple paths per category today (normalized
   `ImportMapOutput` only).

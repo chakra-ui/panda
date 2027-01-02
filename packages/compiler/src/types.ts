@@ -132,6 +132,7 @@ export interface TraceOptions {
 
 export interface NativeCompilerOptions {
   crossFile?: boolean
+  generatedDirs?: string[]
 }
 
 interface RawDesignSystemBinding {
