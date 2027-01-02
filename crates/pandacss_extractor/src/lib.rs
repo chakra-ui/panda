@@ -76,11 +76,11 @@ pub use pandacss_shared::{
     diagnostic_codes,
 };
 pub use style_tree::{
-    OpenSpreadKind, StyleObject, StyleSpread, StyleTree, has_nested_spread_branches,
-    project_literal, recipe_config_depends_on_condition, style_tree_depends_on_condition,
-    style_tree_has_open_local_value, style_tree_has_open_spread, style_tree_has_open_value,
-    style_tree_has_rewrite_sites, style_tree_has_runtime_branch, style_tree_has_value_and,
-    style_tree_is_open, style_tree_object_entry,
+    OpenSpreadKind, StyleObject, StyleSpread, StyleTree, always_overrides,
+    has_nested_spread_branches, project_literal, recipe_config_depends_on_condition,
+    style_tree_depends_on_condition, style_tree_has_open_local_value, style_tree_has_open_spread,
+    style_tree_has_open_value, style_tree_has_rewrite_sites, style_tree_has_runtime_branch,
+    style_tree_has_value_and, style_tree_is_open, style_tree_object_entry,
 };
 pub use transform_facts::{
     ConditionalExpressionFacts, ExpressionFacts, ExpressionKind, LogicalExpressionFacts,

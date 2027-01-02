@@ -1383,6 +1383,82 @@ fn jsx_css_prop_array_merges_each_object() {
     ");
 }
 
+fn padding_values(source: &str) -> Vec<String> {
+    let mut project = create_project(json!({ "jsxFramework": "react" }));
+    project.parse_file(
+        "a.tsx",
+        &format!("import {{ Box, styled }} from '@panda/jsx';\n{source}"),
+    );
+    let mut values: Vec<String> = project
+        .atoms()
+        .iter()
+        .filter(|atom| atom.prop() == "padding")
+        .filter_map(|atom| match atom.value() {
+            pandacss_encoder::AtomValue::String(value) => Some(value.to_string()),
+            _ => None,
+        })
+        .collect();
+    values.sort();
+    values
+}
+
+#[test]
+fn jsx_css_prop_keeps_styles_under_a_layer_that_may_not_apply() {
+    for source in [
+        "const el = <Box css={[{ padding: '1px' }, on && { padding: '2px' }]} />",
+        "const el = <Box css={[{ padding: '1px' }, on || { padding: '2px' }]} />",
+        "const el = <Box css={[{ padding: '1px' }, on ?? { padding: '2px' }]} />",
+        "const el = <Box css={[{ padding: '1px' }, on ? { padding: '2px' } : null]} />",
+        "const el = <Box css={[{ padding: '1px' }, on ? { padding: '2px' } : extra]} />",
+        "const el = <Box css={[{ padding: '1px' }, [on && { padding: '2px' }]]} />",
+        "const el = <Box css={[{ padding: '1px' }, on && [{ padding: '2px' }]]} />",
+        "const el = <Box padding='1px' css={on && { padding: '2px' }} />",
+        "const el = <Box padding='1px' css={{ padding: on && '2px' }} />",
+        "const el = <Box padding='1px' css={{ padding: on ? '2px' : undefined }} />",
+        "const el = <Box padding='1px' css={{ ...(on && { padding: '2px' }) }} />",
+        "const el = <Box padding='1px' css={{ ...(on ? { padding: '2px' } : {}) }} />",
+        "const el = <Box padding='1px' {...(on && { css: { padding: '2px' } })} />",
+        "const el = <Box padding='1px' {...(on ? (b ? { css: { padding: '2px' } } : {}) : {})} />",
+        "const el = <Box padding='1px' css={{ ...(on || { padding: '2px' }) }} />",
+        "const el = <Box css={[{ '&:hover': { padding: '1px' } }, { '&:hover': on && { padding: '2px' } }]} />",
+        "const el = <Box css={[{ '&:hover': { padding: '1px' } }, { '&:hover': on ? { padding: '2px' } : { margin: '3px' } }]} />",
+        "const layers = [{ padding: '1px' }, on && { padding: '2px' }]; const el = <Box css={layers} />",
+        "const Card = styled('div', {}, { defaultProps: { css: [{ padding: '1px' }, on && { padding: '2px' }] } })",
+    ] {
+        assert_eq!(padding_values(source), ["1px", "2px"], "{source}");
+    }
+}
+
+#[test]
+fn jsx_css_prop_keeps_styles_under_a_conditional_layer_in_an_imported_list() {
+    let fs = pandacss_fs::MemoryFileSystem::new();
+    fs.add_file(
+        "/proj/layers.ts".into(),
+        b"export const layers = [{ padding: '1px' }, on && { padding: '2px' }];".to_vec(),
+    );
+    let mut project = create_project(json!({ "jsxFramework": "react" }))
+        .with_cross_file(pandacss_extractor::CrossFileResolver::with_fs(fs.clone()));
+    project.parse_file(
+        "/proj/a.tsx",
+        "import { Box } from '@panda/jsx'; import { layers } from './layers'; const el = <Box css={layers} />;",
+    );
+    assert_eq!(project.atoms().len(), 2);
+}
+
+#[test]
+fn jsx_css_prop_drops_styles_a_later_layer_always_overrides() {
+    for source in [
+        "const el = <Box padding='1px' css={{ padding: '2px' }} />",
+        "const el = <Box css={[{ padding: '1px' }, { padding: '2px' }]} />",
+        "const el = <Box margin={on ? '3px' : '4px'} padding='1px' css={{ padding: '2px' }} />",
+        "const el = <Box padding='1px' css={{ padding: '2px', margin: on ? '3px' : '4px' }} />",
+        "const el = <Box padding='1px' css={{ padding: on || '2px' }} />",
+        "const el = <Box padding='1px' css={{ padding: '2px', margin: on ?? '3px' }} />",
+    ] {
+        assert_eq!(padding_values(source), ["2px"], "{source}");
+    }
+}
+
 #[test]
 fn wildcard_css_prop_feeds_styles() {
     // `*Css` props (e.g. `inputCss`) are treated as nested style objects, the

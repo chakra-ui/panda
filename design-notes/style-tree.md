@@ -90,6 +90,19 @@ Maps `StyleTree` to `Option<Literal>` for encoding:
 | `StyleSpread::Open`             | skipped for encode                              |
 | Leaves                          | 1:1 (`Token` keeps path)                        |
 
+### Layers that may not apply
+
+Encoding merges a JSX `css` prop over the props beside it, so a style that is always overridden gets no CSS. That is
+only safe when every layer applies on every render. Two places keep that information in the `Literal`:
+
+- An object or array behind `&&`, `||` or `??` inside an array projects to `Conditional([value, null])`, the same as
+  `cond ? value : null`.
+- A `css` prop that can leave an earlier value in place gets a `null` alternative. `color: on ? 'red' : 'blue'` doesn't,
+  because both sides override.
+
+When a layer is `Conditional`, `process_style_props` encodes every layer and the runtime picks the class. This can emit
+an unused rule for a style that another layer always overrides, the same as `css()` does.
+
 ### Whole-argument values
 
 `keyframes()`, `positionTry()` and `viewTransition()` hash their whole argument, so per-property alternatives aren't

@@ -85,6 +85,18 @@ impl StyleTree {
         }
     }
 
+    fn may_be_absent(&self) -> bool {
+        match self {
+            Self::And { .. } | Self::OpenWithFallback { .. } => true,
+            Self::Ternary {
+                consequent,
+                alternate,
+                ..
+            } => consequent.is_open() || alternate.is_open(),
+            _ => false,
+        }
+    }
+
     /// No runtime branch or unknown value anywhere in the tree.
     #[must_use]
     pub(crate) fn is_static(&self) -> bool {
@@ -164,11 +176,86 @@ pub(crate) fn project_style(
     tree: Option<StyleTree>,
     retention: ProjectionRetention,
 ) -> (Option<Literal>, Option<StyleTree>) {
-    match retention {
+    let css_is_conditional = tree.as_ref().is_some_and(css_prop_may_fall_through);
+    let (mut data, tree) = match retention {
         ProjectionRetention::Retain => (tree.as_ref().and_then(project_literal), tree),
         // PERF(port): normal extraction can move owned strings into `Literal`.
         ProjectionRetention::Discard => (tree.and_then(into_project_literal), None),
+    };
+    if css_is_conditional && let Some(Literal::Object(entries)) = &mut data {
+        for (key, value) in entries {
+            if key == "css" {
+                *value = std::mem::replace(value, Literal::Null).or_absent();
+            }
+        }
     }
+    (data, tree)
+}
+
+fn css_prop_may_fall_through(tree: &StyleTree) -> bool {
+    let StyleTree::Object(object) = tree else {
+        return false;
+    };
+    object
+        .entries
+        .iter()
+        .any(|(key, value)| key == "css" && may_fall_through(value))
+        || object.spreads.iter().any(|spread| match spread {
+            StyleSpread::Ternary {
+                consequent,
+                alternate,
+                ..
+            } => sets_css_prop(consequent) || sets_css_prop(alternate),
+            StyleSpread::And { value, .. }
+            | StyleSpread::OpenWithFallback {
+                fallback: value, ..
+            } => sets_css_prop(value),
+            StyleSpread::Open { .. } => false,
+        })
+}
+
+fn may_fall_through(tree: &StyleTree) -> bool {
+    match tree {
+        StyleTree::And { .. } => true,
+        StyleTree::OpenWithFallback { .. } | StyleTree::Ternary { .. } | StyleTree::Branches(_) => {
+            !always_overrides(tree)
+        }
+        StyleTree::Object(object) => {
+            has_conditional_spread(object)
+                || object
+                    .entries
+                    .iter()
+                    .any(|(_, value)| may_fall_through(value))
+        }
+        StyleTree::Array(items) => items.iter().any(may_fall_through),
+        _ => false,
+    }
+}
+
+#[must_use]
+pub fn always_overrides(value: &StyleTree) -> bool {
+    match value {
+        StyleTree::String(_)
+        | StyleTree::Number(_)
+        | StyleTree::Bool(_)
+        | StyleTree::Token { .. } => true,
+        StyleTree::Ternary {
+            consequent,
+            alternate,
+            ..
+        } => always_overrides(consequent) && always_overrides(alternate),
+        StyleTree::Branches(items) => items.iter().all(always_overrides),
+        StyleTree::OpenWithFallback { fallback, .. } => always_overrides(fallback),
+        _ => false,
+    }
+}
+
+fn sets_css_prop(tree: &StyleTree) -> bool {
+    project_literal(tree).is_some_and(|value| {
+        value.runtime_values().into_iter().any(|value| {
+            matches!(value, Literal::Object(entries) if entries.iter().any(|(key, _)| key == "css"))
+        })
+    })
 }
 
 /// Project positional style arguments and retain their trees only for transform.
@@ -210,7 +297,10 @@ pub fn project_literal(tree: &StyleTree) -> Option<Literal> {
         StyleTree::Array(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
-                out.push(project_literal(item).unwrap_or(Literal::Null));
+                out.push(finish_array_item(
+                    item.may_be_absent(),
+                    project_literal(item),
+                ));
             }
             Some(Literal::Array(out))
         }
@@ -251,7 +341,7 @@ pub(crate) fn into_project_literal(tree: StyleTree) -> Option<Literal> {
         StyleTree::Array(items) => Some(Literal::Array(
             items
                 .into_iter()
-                .map(|item| into_project_literal(item).unwrap_or(Literal::Null))
+                .map(|item| finish_array_item(item.may_be_absent(), into_project_literal(item)))
                 .collect(),
         )),
         StyleTree::Open { .. } => None,
@@ -283,6 +373,15 @@ pub(crate) fn into_project_literal(tree: StyleTree) -> Option<Literal> {
                 spreads.into_iter().map(into_project_spread),
             )
         }
+    }
+}
+
+fn finish_array_item(may_be_absent: bool, projected: Option<Literal>) -> Literal {
+    match projected {
+        Some(layer @ (Literal::Object(_) | Literal::Array(_))) if may_be_absent => {
+            layer.or_absent()
+        }
+        projected => projected.unwrap_or(Literal::Null),
     }
 }
 

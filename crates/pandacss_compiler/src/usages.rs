@@ -381,28 +381,16 @@ impl StyleEntryCollector<'_, '_> {
         for (key, value) in entries {
             let is_nesting_key = is_nesting(key, self.cx);
             path.push(key.clone());
-            if syntax == StyleEntrySyntax::JsxProp && is_jsx_css_prop(key) {
-                match value {
-                    // `css={{ ... }}`
-                    Literal::Object(nested) => {
-                        self.collect(nested, StyleEntrySyntax::JsxStyleProp, path, out);
-                        path.pop();
-                        continue;
-                    }
-                    // `css={[{ ... }, { ... }]}` — each element is a merged style object.
-                    Literal::Array(items) => {
-                        for (index, item) in items.iter().enumerate() {
-                            if let Literal::Object(nested) = item {
-                                path.push(index.to_string());
-                                self.collect(nested, StyleEntrySyntax::JsxStyleProp, path, out);
-                                path.pop();
-                            }
-                        }
-                        path.pop();
-                        continue;
-                    }
-                    _ => {}
-                }
+            if syntax == StyleEntrySyntax::JsxProp
+                && is_jsx_css_prop(key)
+                && matches!(
+                    value,
+                    Literal::Object(_) | Literal::Array(_) | Literal::Conditional(_)
+                )
+            {
+                self.collect_css_prop(value, path, out);
+                path.pop();
+                continue;
             }
             let source_ref = self.source_ref(path);
             let source_range = source_ref.map(|source_ref| {
@@ -467,6 +455,32 @@ impl StyleEntryCollector<'_, '_> {
                 }));
             }
             path.pop();
+        }
+    }
+
+    fn collect_css_prop(
+        &self,
+        value: &Literal,
+        path: &mut Vec<String>,
+        out: &mut Vec<StyleEntryRef>,
+    ) {
+        match value {
+            Literal::Object(nested) => {
+                self.collect(nested, StyleEntrySyntax::JsxStyleProp, path, out);
+            }
+            Literal::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    path.push(index.to_string());
+                    self.collect_css_prop(item, path, out);
+                    path.pop();
+                }
+            }
+            Literal::Conditional(branches) => {
+                for branch in branches {
+                    self.collect_css_prop(branch, path, out);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -581,17 +595,7 @@ fn walk_jsx_style_props(
 ) {
     for (key, value) in entries {
         if is_jsx_css_prop(key) {
-            match value {
-                Literal::Object(nested) => walk_object(nested, cx, range, sites),
-                Literal::Array(items) => {
-                    for item in items {
-                        if let Literal::Object(nested) = item {
-                            walk_object(nested, cx, range, sites);
-                        }
-                    }
-                }
-                _ => {}
-            }
+            walk_css_prop(value, cx, range, sites);
         } else if is_nesting(key, cx) {
             if let Literal::Object(nested) = value {
                 walk_jsx_style_props(nested, cx, range, sites);
@@ -599,6 +603,18 @@ fn walk_jsx_style_props(
         } else {
             walk_prop(key, value, cx, range, sites);
         }
+    }
+}
+
+fn walk_css_prop(value: &Literal, cx: &Cx, range: &SourceRange, sites: &mut Vec<UsageSite>) {
+    match value {
+        Literal::Object(nested) => walk_object(nested, cx, range, sites),
+        Literal::Array(items) | Literal::Conditional(items) => {
+            for item in items {
+                walk_css_prop(item, cx, range, sites);
+            }
+        }
+        _ => {}
     }
 }
 

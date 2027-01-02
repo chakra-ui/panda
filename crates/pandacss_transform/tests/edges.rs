@@ -194,6 +194,37 @@ edge_snapshot!(
     @r#"export const el = <div className="color_green" />;"#
 );
 
+#[test]
+fn css_prop_with_an_unknown_layer_stays_at_runtime() {
+    for layer in [
+        "on || { color: 'blue' }",
+        "on ?? { color: 'blue' }",
+        "on ? [{ color: 'green' }, b && { color: 'blue' }] : null",
+        "on && [{ color: 'green' }, b && { color: 'blue' }]",
+        "{ _hover: on || { color: 'blue' } }",
+        "{ ...(on || { color: 'blue' }) }",
+    ] {
+        let element = format!("<Box css={{[{{ color: 'red' }}, {layer}]}} />");
+        let output = transform_jsx(
+            "src/app.tsx",
+            &format!("import {{ Box }} from '@panda/jsx';\nexport const el = {element};"),
+        );
+        assert!(output.code.contains(&element), "{}", output.code);
+    }
+}
+
+edge_snapshot!(
+    css_prop_with_a_scalar_fallback_keeps_one_class_per_property,
+    transform_jsx(
+        "src/app.tsx",
+        indoc! {r#"
+            import { Box } from '@panda/jsx';
+            export const el = <Box color="red" css={{ color: 'blue', fontSize: size || '12px' }} />;
+        "#},
+    ),
+    @r#"export const el = <div className="color_blue fs_12px" />;"#
+);
+
 edge_snapshot!(
     css_prop_merges_into_a_nested_condition,
     transform_jsx(

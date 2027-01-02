@@ -166,9 +166,10 @@ impl System {
 
         let mut rest = Vec::with_capacity(entries.len());
         let mut css_layers = Vec::new();
+        let mut css_always_applies = true;
         for (key, value) in entries {
             if key == "css" {
-                collect_css_prop_layers(value, &mut css_layers);
+                css_always_applies &= collect_css_prop_layers(value, &mut css_layers);
             } else if is_nested_style_prop(key) {
                 // `inputCss` and friends address a slot, not this element.
                 self.process_nested_css_prop(encoder, value, policy);
@@ -180,10 +181,7 @@ impl System {
         // Mirrors `resolveStyleArgs` -> `mergeProps`: normalize, then merge with
         // the css prop last. Encoding the halves apart would emit a class for
         // each and leave the winner to the sheet's order.
-        if css_layers
-            .iter()
-            .all(|layer| matches!(layer, Literal::Object(_)))
-        {
+        if css_always_applies {
             let normalizer = StyleNormalizer::new(self.utility.as_ref(), &self.breakpoints, policy);
             let base = normalizer.normalize(&Literal::Object(rest)).into_owned();
             let layers: Vec<Literal> = css_layers
@@ -466,16 +464,24 @@ fn is_nested_style_prop(key: &str) -> bool {
     key == "css" || key.ends_with("Css")
 }
 
-/// The objects a `css` prop contributes, in application order.
-fn collect_css_prop_layers(value: &Literal, out: &mut Vec<Literal>) {
+/// Collects the objects a `css` prop contributes, in application order, and
+/// returns whether they all apply on every render.
+fn collect_css_prop_layers(value: &Literal, out: &mut Vec<Literal>) -> bool {
     match value {
-        Literal::Array(items) => {
-            for item in items {
-                collect_css_prop_layers(item, out);
+        Literal::Array(items) => items
+            .iter()
+            .fold(true, |all, item| collect_css_prop_layers(item, out) && all),
+        Literal::Conditional(branches) => {
+            for branch in branches {
+                collect_css_prop_layers(branch, out);
             }
+            false
         }
-        Literal::Null | Literal::Bool(false) => {}
-        other => out.push(other.clone()),
+        Literal::Null | Literal::Bool(false) => true,
+        other => {
+            out.push(other.clone());
+            matches!(other, Literal::Object(_))
+        }
     }
 }
 
