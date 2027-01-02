@@ -124,13 +124,13 @@ pub struct Project {
     inline_slot_recipes: BTreeMap<RecipeKey, SlotRecipe>,
     inline_recipe_spans: FxHashMap<Arc<str>, SmallVec<[u32; 4]>>,
     inline_slot_recipe_spans: FxHashMap<Arc<str>, SmallVec<[u32; 4]>>,
-    view_transitions: BTreeMap<RecipeKey, ViewTransitionStyle>,
+    view_transitions: BTreeMap<RecipeKey, Vec<ViewTransitionStyle>>,
     view_transition_spans: FxHashMap<Arc<str>, SmallVec<[u32; 4]>>,
     view_transitions_snapshot_cache: Option<Vec<ViewTransitionStyle>>,
-    position_try: BTreeMap<RecipeKey, PositionTryStyle>,
+    position_try: BTreeMap<RecipeKey, Vec<PositionTryStyle>>,
     position_try_spans: FxHashMap<Arc<str>, SmallVec<[u32; 4]>>,
     position_try_snapshot_cache: Option<Vec<PositionTryStyle>>,
-    inline_keyframes: BTreeMap<RecipeKey, InlineKeyframe>,
+    inline_keyframes: BTreeMap<RecipeKey, Vec<InlineKeyframe>>,
     inline_keyframe_spans: FxHashMap<Arc<str>, SmallVec<[u32; 4]>>,
     inline_keyframes_snapshot_cache: Option<Vec<InlineKeyframe>>,
     config_diagnostics: Vec<Diagnostic>,
@@ -633,20 +633,20 @@ impl Project {
                     let Some(arg) = data.into_iter().next().flatten() else {
                         continue;
                     };
-                    let style = match &arg {
-                        Literal::Object(_) => PositionTryStyle::from_options(
-                            &arg.with_last_branches().to_json(),
-                            self.system.class_name_prefix(),
-                        ),
-                        Literal::String(name) => {
-                            let Some(style) = self.system.position_try(name) else {
-                                continue;
-                            };
-                            style.clone()
-                        }
-                        _ => continue,
-                    };
-                    if style.is_empty() {
+                    let prefix = self.system.class_name_prefix();
+                    let styles: Vec<_> = arg
+                        .runtime_values()
+                        .into_iter()
+                        .filter_map(|value| match value {
+                            Literal::Object(_) => {
+                                Some(PositionTryStyle::from_options(&value.to_json(), prefix))
+                            }
+                            Literal::String(name) => self.system.position_try(name).cloned(),
+                            _ => None,
+                        })
+                        .filter(|style| !style.is_empty())
+                        .collect();
+                    if styles.is_empty() {
                         continue;
                     }
                     self.position_try.insert(
@@ -654,7 +654,7 @@ impl Project {
                             file: Arc::clone(&path_key),
                             span_start: call.span.start,
                         },
-                        style,
+                        styles,
                     );
                     self.position_try_spans
                         .entry(Arc::clone(&path_key))
@@ -665,20 +665,20 @@ impl Project {
                     let Some(arg) = data.into_iter().next().flatten() else {
                         continue;
                     };
-                    let style = match &arg {
-                        Literal::Object(_) => ViewTransitionStyle::from_options(
-                            &arg.with_last_branches().to_json(),
-                            self.system.class_name_prefix(),
-                        ),
-                        Literal::String(name) => {
-                            let Some(style) = self.system.view_transition(name) else {
-                                continue;
-                            };
-                            style.clone()
-                        }
-                        _ => continue,
-                    };
-                    if style.is_empty() {
+                    let prefix = self.system.class_name_prefix();
+                    let styles: Vec<_> = arg
+                        .runtime_values()
+                        .into_iter()
+                        .filter_map(|value| match value {
+                            Literal::Object(_) => {
+                                Some(ViewTransitionStyle::from_options(&value.to_json(), prefix))
+                            }
+                            Literal::String(name) => self.system.view_transition(name).cloned(),
+                            _ => None,
+                        })
+                        .filter(|style| !style.is_empty())
+                        .collect();
+                    if styles.is_empty() {
                         continue;
                     }
                     self.view_transitions.insert(
@@ -686,7 +686,7 @@ impl Project {
                             file: Arc::clone(&path_key),
                             span_start: call.span.start,
                         },
-                        style,
+                        styles,
                     );
                     self.view_transition_spans
                         .entry(Arc::clone(&path_key))
@@ -694,15 +694,22 @@ impl Project {
                         .push(call.span.start);
                 }
                 (MatchCategory::Css, "keyframes") => {
-                    let Some(Literal::Object(_)) = data.first().and_then(Option::as_ref) else {
+                    let Some(arg) = data.into_iter().next().flatten() else {
                         continue;
                     };
-                    let arg = data.into_iter().next().flatten().unwrap();
-                    let keyframe = InlineKeyframe::from_options(
-                        &arg.with_last_branches().to_json(),
-                        self.system.class_name_prefix(),
-                    );
-                    if keyframe.is_empty() {
+                    let prefix = self.system.class_name_prefix();
+                    let styles: Vec<_> = arg
+                        .runtime_values()
+                        .into_iter()
+                        .filter_map(|value| match value {
+                            Literal::Object(_) => {
+                                Some(InlineKeyframe::from_options(&value.to_json(), prefix))
+                            }
+                            _ => None,
+                        })
+                        .filter(|style| !style.is_empty())
+                        .collect();
+                    if styles.is_empty() {
                         continue;
                     }
                     self.inline_keyframes.insert(
@@ -710,7 +717,7 @@ impl Project {
                             file: Arc::clone(&path_key),
                             span_start: call.span.start,
                         },
-                        keyframe,
+                        styles,
                     );
                     self.inline_keyframe_spans
                         .entry(Arc::clone(&path_key))
@@ -1731,7 +1738,7 @@ impl Project {
                     .or_insert_with(|| style.clone());
             }
         }
-        for style in self.view_transitions.values() {
+        for style in self.view_transitions.values().flatten() {
             by_class
                 .entry(style.class_name.clone())
                 .or_insert_with(|| style.clone());
@@ -1754,7 +1761,7 @@ impl Project {
                     .or_insert_with(|| style.clone());
             }
         }
-        for style in self.position_try.values() {
+        for style in self.position_try.values().flatten() {
             by_ident
                 .entry(style.ident.clone())
                 .or_insert_with(|| style.clone());
@@ -1777,7 +1784,7 @@ impl Project {
                     .or_insert_with(|| keyframe.clone());
             }
         }
-        for keyframe in self.inline_keyframes.values() {
+        for keyframe in self.inline_keyframes.values().flatten() {
             by_name
                 .entry(keyframe.name.clone())
                 .or_insert_with(|| keyframe.clone());

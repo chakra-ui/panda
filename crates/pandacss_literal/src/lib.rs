@@ -61,6 +61,14 @@ impl Literal {
         }
     }
 
+    #[must_use]
+    pub fn from_alternatives(mut values: Vec<Self>) -> Option<Self> {
+        match values.len() {
+            0 | 1 => values.pop(),
+            _ => Some(Self::Conditional(values)),
+        }
+    }
+
     fn combine_alternative(self, other: Self) -> Self {
         let mut branches = match self {
             Self::Conditional(existing) => existing,
@@ -332,23 +340,6 @@ impl Literal {
             Self::Bool(b) => Some(if *b { "true".into() } else { "false".into() }),
             Self::Null => Some("null".into()),
             Self::Object(_) | Self::Array(_) | Self::Conditional(_) => None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_last_branches(&self) -> Self {
-        match self {
-            Self::Conditional(branches) => {
-                branches.last().map_or(Self::Null, Self::with_last_branches)
-            }
-            Self::Object(entries) => Self::Object(
-                entries
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.with_last_branches()))
-                    .collect(),
-            ),
-            Self::Array(items) => Self::Array(items.iter().map(Self::with_last_branches).collect()),
-            value => value.clone(),
         }
     }
 

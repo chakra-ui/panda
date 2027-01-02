@@ -1,5 +1,6 @@
 //! Transform planning: match sites, bailouts, and rewrite decisions.
 
+use pandacss_extractor::style_tree_depends_on_condition;
 use pandacss_extractor::{ExtractUsage, ExtractedCall, MatchCategory};
 use pandacss_shared::CssFactory;
 use rustc_hash::FxHashSet;
@@ -388,6 +389,7 @@ fn push_css_call_rewrites(
                 call.span,
                 &call.data,
                 &call.arg_spans,
+                &call.style_args,
                 usage,
             ) {
                 plan.push(rewrite);
@@ -401,7 +403,7 @@ fn push_css_call_rewrites(
         },
         name if CssFactory::from_name(name).is_some() => {
             let factory = CssFactory::from_name(name).expect("checked by guard");
-            match resolve::rewrite_for_css_factory_call(system, factory, call.span, &call.data) {
+            match resolve::rewrite_for_css_factory_call(system, factory, call) {
                 Some(rewrite) => plan.push(rewrite),
                 None if call.data.first().is_some_and(Option::is_none) => {
                     plan.bailed = true;
@@ -542,6 +544,14 @@ fn push_inline_recipe_raw_rewrites(
     }
     if binding.raw_calls.is_empty() {
         return true;
+    }
+    if call
+        .style_args
+        .iter()
+        .flatten()
+        .any(style_tree_depends_on_condition)
+    {
+        return false;
     }
     let Some(definition) = call.data.first().and_then(|arg| arg.as_ref()) else {
         return false;

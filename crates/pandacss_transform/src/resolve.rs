@@ -225,12 +225,18 @@ pub(crate) fn rewrite_for_first_that_works_call(
 pub(crate) fn rewrite_for_css_factory_call(
     system: &System,
     factory: CssFactory,
-    span: pandacss_shared::Span,
-    args: &[Option<Literal>],
+    call: &ExtractedCall,
 ) -> Option<Rewrite> {
-    let arg = args.first()?.as_ref()?;
+    if call
+        .style_args
+        .first()?
+        .as_ref()
+        .is_some_and(style_lower::style_tree_depends_on_condition)
+    {
+        return None;
+    }
+    let arg = call.data.first()?.as_ref()?;
     let name = match arg {
-        Literal::Object(_) if arg.has_conditional() => return None,
         Literal::Object(_) => factory.ident(&arg.to_json(), system.class_name_prefix()),
         Literal::String(name) => match factory {
             CssFactory::PositionTry => system.position_try(name)?.ident.clone(),
@@ -239,7 +245,7 @@ pub(crate) fn rewrite_for_css_factory_call(
         },
         _ => return None,
     };
-    Some(Rewrite::replace(span, js::string(&name)))
+    Some(Rewrite::replace(call.span, js::string(&name)))
 }
 
 pub(crate) fn rewrite_for_recipe_call(

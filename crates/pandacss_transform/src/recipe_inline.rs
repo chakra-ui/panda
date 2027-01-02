@@ -1,7 +1,9 @@
 //! Inline `cva()` / `sva()` calls compiled to recipe-specific functions, memoized when only
 //! called and wrapped with `attachRecipe` when the recipe escapes.
 
-use pandacss_extractor::StyleTree;
+use pandacss_extractor::{
+    StyleTree, recipe_config_depends_on_condition, style_tree_depends_on_condition,
+};
 use pandacss_literal::Literal;
 use pandacss_recipes::{Recipe, SlotRecipe, SlotVariantOption, VariantOption, VariantValue};
 use pandacss_system::System;
@@ -25,7 +27,10 @@ pub(crate) fn rewrite_for_specialized_cva_call(
     usage: RecipeUsage,
 ) -> Option<Rewrite> {
     let definition = args.first().and_then(|arg| arg.as_ref())?;
-    if !is_static_style_literal(definition) || has_conditional_variants(definition) {
+    let style = style_args.first().and_then(|value| value.as_ref());
+    if !is_static_style_literal(definition)
+        || style.is_some_and(|tree| recipe_config_depends_on_condition("cva", tree))
+    {
         return None;
     }
     let recipe = if is_recipe_config(definition) {
@@ -50,7 +55,6 @@ pub(crate) fn rewrite_for_specialized_cva_call(
     ) {
         return None;
     }
-    let style = style_args.first().and_then(|value| value.as_ref());
     let mut printed = print_specialized_cva(system, source, &recipe, style)?;
     let mut preserved = style
         .map(style_lower::preserved_source_spans)
@@ -85,10 +89,16 @@ pub(crate) fn rewrite_for_specialized_sva_call(
     span: pandacss_shared::Span,
     args: &[Option<Literal>],
     arg_spans: &[pandacss_shared::Span],
+    style_args: &[Option<StyleTree>],
     usage: RecipeUsage,
 ) -> Option<Rewrite> {
     let definition = args.first().and_then(|arg| arg.as_ref())?;
-    if !is_static_slot_config(definition) || definition.has_conditional() {
+    if !is_static_slot_config(definition)
+        || style_args
+            .iter()
+            .flatten()
+            .any(|tree| recipe_config_depends_on_condition("sva", tree))
+    {
         return None;
     }
     let recipe = SlotRecipe::from_literal(definition)?;
@@ -564,19 +574,6 @@ fn print_class_fragments(fragments: &[ClassFragment]) -> ClassFragmentsPrint {
     }
 }
 
-fn has_conditional_variants(definition: &Literal) -> bool {
-    let Literal::Object(entries) = definition else {
-        return false;
-    };
-    is_recipe_config(definition)
-        && entries.iter().any(|(key, value)| {
-            matches!(
-                key.as_str(),
-                "variants" | "compoundVariants" | "defaultVariants"
-            ) && value.has_conditional()
-        })
-}
-
 fn is_static_slot_config(definition: &Literal) -> bool {
     let Some(recipe) = SlotRecipe::from_literal(definition) else {
         return false;
@@ -611,7 +608,7 @@ fn print_recipe_base(
     if let Some(expr) = style_tree_class_expression(system, source, base_tree) {
         return Some(expr);
     }
-    if base.has_conditional() {
+    if base_tree.is_some_and(style_tree_depends_on_condition) || base.has_conditional() {
         return None;
     }
     if !is_static_style_literal(base) {

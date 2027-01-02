@@ -53,24 +53,143 @@ fn library_build_info() -> BuildInfo {
     library.build_info("^2".into())
 }
 
-#[test]
-fn keyframes_with_a_conditional_spread_emit_one_plain_value() {
+fn factory_names(source: &str) -> Vec<String> {
     let mut project = create_project(json!({}));
     project.parse_file(
-        "fade.ts",
-        "import { keyframes } from '@panda/css'; keyframes({ from: { opacity: 0 }, ...(cond && { from: { opacity: 1 } }) });",
-    );
-    let mut plain = create_project(json!({}));
-    plain.parse_file(
-        "fade.ts",
-        "import { keyframes } from '@panda/css'; keyframes({ from: { opacity: 1 } });",
+        "app.ts",
+        &format!(
+            "import {{ css, keyframes, positionTry, viewTransition }} from '@panda/css'; {source}"
+        ),
     );
     let config = create_config(json!({}));
+    let snapshots = project.stylesheet_snapshots(&config);
+    let keyframes = snapshots.inline_keyframes.iter().map(|item| &item.name);
+    let position_try = snapshots.position_try.iter().map(|item| &item.ident);
+    let view_transitions = snapshots
+        .view_transitions
+        .iter()
+        .map(|item| &item.class_name);
+    let mut names: Vec<_> = keyframes
+        .chain(position_try)
+        .chain(view_transitions)
+        .cloned()
+        .collect();
+    names.sort();
+    names
+}
 
-    assert_eq!(
-        project.stylesheet_snapshots(&config).inline_keyframes,
-        plain.stylesheet_snapshots(&config).inline_keyframes
+#[test]
+fn a_factory_with_a_condition_emits_every_version_it_can_return() {
+    for (conditional, versions) in [
+        (
+            "keyframes({ to: { opacity: a ? 0 : 1 } })",
+            "keyframes({ to: { opacity: 0 } }); keyframes({ to: { opacity: 1 } })",
+        ),
+        (
+            "keyframes(a ? { to: { opacity: 0 } } : { to: { opacity: 1 } })",
+            "keyframes({ to: { opacity: 0 } }); keyframes({ to: { opacity: 1 } })",
+        ),
+        (
+            "keyframes({ from: { top: 0 }, ...(a && { to: { top: 1 } }) })",
+            "keyframes({ from: { top: 0 } }); keyframes({ from: { top: 0 }, to: { top: 1 } })",
+        ),
+        (
+            "keyframes({ to: { top: 1, left: a && 2 } })",
+            "keyframes({ to: { top: 1, left: 2 } }); keyframes({ to: { top: 1, left: false } }); keyframes({ to: { top: 1, left: null } })",
+        ),
+        (
+            "keyframes({ to: { ...(a && { top: 1 }), top: 0 } })",
+            "keyframes({ to: { top: 0 } })",
+        ),
+        (
+            "keyframes({ to: { ...(a || { top: 1 }), top: 0 } })",
+            "keyframes({ to: { top: 0 } })",
+        ),
+        (
+            "keyframes({ to: { opacity: a ? 1 : unknown } })",
+            "keyframes({ to: { opacity: 1 } })",
+        ),
+        (
+            "positionTry({ top: '1px', ...(a && { left: '1px' }) })",
+            "positionTry({ top: '1px' }); positionTry({ top: '1px', left: '1px' })",
+        ),
+        (
+            "viewTransition({ old: { opacity: a ? 0 : 1 } })",
+            "viewTransition({ old: { opacity: 0 } }); viewTransition({ old: { opacity: 1 } })",
+        ),
+        (
+            "css({ animationName: keyframes({ to: { opacity: a ? 0 : 1 } }) })",
+            "keyframes({ to: { opacity: 0 } }); keyframes({ to: { opacity: 1 } })",
+        ),
+    ] {
+        assert_eq!(
+            factory_names(conditional),
+            factory_names(versions),
+            "{conditional}"
+        );
+    }
+}
+
+#[test]
+fn a_factory_with_a_comparison_has_no_null_version() {
+    for call in [
+        "keyframes({ to: { top: 1, left: size === 'sm' && 2 } })",
+        "keyframes({ to: { top: 1, left: !a && 2 } })",
+        "keyframes({ to: { top: 1, left: count > 2 && 2 } })",
+    ] {
+        assert_eq!(factory_names(call).len(), 2, "{call}");
+    }
+}
+
+#[test]
+fn a_factory_with_only_unknown_values_emits_nothing() {
+    for call in [
+        "keyframes({ ...frames })",
+        "keyframes({ to: { opacity: props.x } })",
+        "keyframes({ to: { opacity: a ? props.x : props.y } })",
+        "positionTry({ top: props.x })",
+        "viewTransition({ old: { opacity: props.x } })",
+        "css({ animationName: keyframes({ to: { opacity: props.x } }) })",
+    ] {
+        assert_eq!(factory_names(call), Vec::<String>::new(), "{call}");
+    }
+}
+
+#[test]
+fn a_factory_with_too_many_versions_keeps_the_first_ones() {
+    let call = "keyframes({ from: { top: a ? 1 : 0, left: b ? 1 : 0, right: c ? 1 : 0, bottom: d ? 1 : 0 }, to: { top: e ? 1 : 0, left: f ? 1 : 0, right: g ? 1 : 0 } })";
+
+    assert_eq!(factory_names(call).len(), 64);
+}
+
+#[test]
+fn a_condition_used_twice_in_a_factory_has_one_answer() {
+    let both = "keyframes({ from: { top: 0 }, to: { top: 1 } }); keyframes({ from: { top: 1 }, to: { top: 0 } })";
+    for source in [
+        "keyframes({ from: { top: open ? 0 : 1 }, to: { top: open ? 1 : 0 } })",
+        "keyframes({ from: { top: open ? 0 : 1 }, to: { top: !open ? 0 : 1 } })",
+        "keyframes({ from: { top: s === 'a' ? 0 : 1 }, to: { top: s === 'a' ? 1 : 0 } })",
+    ] {
+        assert_eq!(factory_names(source), factory_names(both), "{source}");
+    }
+    for source in [
+        "keyframes({ from: { top: a ? 0 : 1 }, to: { top: b ? 1 : 0 } })",
+        "keyframes({ from: { top: next() ? 0 : 1 }, to: { top: next() ? 1 : 0 } })",
+        "keyframes({ from: { top: !a && b ? 0 : 1 }, to: { top: a && b ? 1 : 0 } })",
+    ] {
+        assert_eq!(factory_names(source).len(), 4, "{source}");
+    }
+}
+
+#[test]
+fn css_with_conditional_keyframes_gets_a_class_for_each_name() {
+    let mut project = create_project(json!({}));
+    project.parse_file(
+        "app.ts",
+        "import { css, keyframes } from '@panda/css'; css({ animationName: keyframes({ to: { opacity: a ? 0 : 1 } }) });",
     );
+
+    assert_eq!(project.atoms().len(), 2);
 }
 
 #[test]
@@ -222,4 +341,20 @@ fn refreshing_after_a_parse_epoch_bump_uses_the_new_utility_transform() {
             .values()
             .all(|style| *style == styles("height").unwrap())
     );
+}
+
+#[test]
+fn a_template_with_a_condition_gets_a_class_for_each_value() {
+    let mut project = create_project(json!({}));
+    project.parse_file(
+        "app.ts",
+        "import { css } from '@panda/css'; css({ width: `${open ? 8 : 4}px`, height: `${size}px` });",
+    );
+    let mut plain = create_project(json!({}));
+    plain.parse_file(
+        "app.ts",
+        "import { css } from '@panda/css'; css({ width: '8px' }); css({ width: '4px' });",
+    );
+
+    assert_eq!(project.atoms(), plain.atoms());
 }

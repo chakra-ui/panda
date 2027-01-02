@@ -132,7 +132,10 @@ pub enum StyleSpread {
     Open { span: Span, kind: OpenSpreadKind },
     /// Dynamic `...(a || b)` or `...(a ?? b)` with a known fallback. Transform
     /// bails; encode merges the fallback.
-    OpenWithFallback { fallback: StyleTree },
+    OpenWithFallback {
+        fallback: StyleTree,
+        overridden: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -325,9 +328,10 @@ fn project_spread(spread: &StyleSpread) -> ProjectedSpread {
             alternate,
             ..
         } => ProjectedSpread::Conditional(project_literal(consequent), project_literal(alternate)),
-        StyleSpread::And { value, .. } | StyleSpread::OpenWithFallback { fallback: value } => {
-            ProjectedSpread::Conditional(project_literal(value), None)
-        }
+        StyleSpread::And { value, .. }
+        | StyleSpread::OpenWithFallback {
+            fallback: value, ..
+        } => ProjectedSpread::Conditional(project_literal(value), None),
         StyleSpread::Open { .. } => ProjectedSpread::Open,
     }
 }
@@ -342,9 +346,10 @@ fn into_project_spread(spread: StyleSpread) -> ProjectedSpread {
             into_project_literal(consequent),
             into_project_literal(alternate),
         ),
-        StyleSpread::And { value, .. } | StyleSpread::OpenWithFallback { fallback: value } => {
-            ProjectedSpread::Conditional(into_project_literal(value), None)
-        }
+        StyleSpread::And { value, .. }
+        | StyleSpread::OpenWithFallback {
+            fallback: value, ..
+        } => ProjectedSpread::Conditional(into_project_literal(value), None),
         StyleSpread::Open { .. } => ProjectedSpread::Open,
     }
 }
@@ -488,7 +493,10 @@ fn fold_expression_style_tree(
 
         Expression::CallExpression(call) => {
             if let Some(r) = resolver
-                && let Some(tree) = r.resolve_raw_style_call_style_tree(call)
+                && let Some(tree) = r
+                    .resolve_css_value_factory_style_tree(call)
+                    .or_else(|| r.resolve_conditional_imported_raw_style_tree(call))
+                    .or_else(|| r.resolve_raw_style_call_style_tree(call))
             {
                 Some(tree)
             } else {
@@ -501,9 +509,29 @@ fn fold_expression_style_tree(
             computed_member_to_style_tree(member, resolver)
         }
         Expression::ChainExpression(chain) => chain_to_style_tree(chain, resolver),
+        Expression::TemplateLiteral(_) | Expression::TaggedTemplateExpression(_) => {
+            template_to_style_tree(expr, resolver)
+        }
 
         _ => expression_to_literal(expr, resolver).map(literal_to_style_tree),
     }
+}
+
+fn template_to_style_tree(
+    expr: &Expression<'_>,
+    resolver: Option<&Resolver<'_, '_>>,
+) -> Option<StyleTree> {
+    let value = expression_to_literal(expr, resolver)?;
+    let conditional = value.has_conditional();
+    let tree = literal_to_style_tree(value);
+    Some(if conditional {
+        StyleTree::OpenWithFallback {
+            span: span_from_oxc(expr.span()),
+            fallback: Box::new(tree),
+        }
+    } else {
+        tree
+    })
 }
 
 fn static_member_to_style_tree(
@@ -720,7 +748,10 @@ fn push_style_spread(
                 LogicalOperator::Or | LogicalOperator::Coalesce => {
                     match expression_to_style_tree(&l.right, resolver) {
                         Some(fallback) => {
-                            spreads.push(StyleSpread::OpenWithFallback { fallback });
+                            spreads.push(StyleSpread::OpenWithFallback {
+                                fallback,
+                                overridden: Vec::new(),
+                            });
                         }
                         None => spreads.push(StyleSpread::Open {
                             span: open_span,
@@ -745,6 +776,7 @@ fn push_style_spread(
             Some(StyleTree::OpenWithFallback { fallback, .. }) => {
                 spreads.push(StyleSpread::OpenWithFallback {
                     fallback: *fallback,
+                    overridden: Vec::new(),
                 });
             }
             // Ignore known non-object values. Keep unknown expressions opaque
@@ -777,10 +809,10 @@ fn merge_static_spread_object(
 fn mark_spreads_overridden(spreads: &mut [StyleSpread], key: &str) {
     for spread in spreads {
         let overridden = match spread {
-            StyleSpread::Ternary { overridden, .. } | StyleSpread::And { overridden, .. } => {
-                overridden
-            }
-            StyleSpread::Open { .. } | StyleSpread::OpenWithFallback { .. } => continue,
+            StyleSpread::Ternary { overridden, .. }
+            | StyleSpread::And { overridden, .. }
+            | StyleSpread::OpenWithFallback { overridden, .. } => overridden,
+            StyleSpread::Open { .. } => continue,
         };
         if !overridden.iter().any(|existing| existing == key) {
             overridden.push(key.to_owned());
@@ -932,7 +964,10 @@ fn retain_spread_props(spread: &mut StyleSpread, keep: &impl Fn(&str) -> bool) {
             retain_object_props(consequent, keep);
             retain_object_props(alternate, keep);
         }
-        StyleSpread::And { value, .. } | StyleSpread::OpenWithFallback { fallback: value } => {
+        StyleSpread::And { value, .. }
+        | StyleSpread::OpenWithFallback {
+            fallback: value, ..
+        } => {
             retain_object_props(value, keep);
         }
         StyleSpread::Open { .. } => {}
@@ -980,7 +1015,10 @@ fn filter_react_runtime_props_in_spread(spread: &mut StyleSpread) {
             filter_react_runtime_props_in_tree(consequent);
             filter_react_runtime_props_in_tree(alternate);
         }
-        StyleSpread::And { value, .. } | StyleSpread::OpenWithFallback { fallback: value } => {
+        StyleSpread::And { value, .. }
+        | StyleSpread::OpenWithFallback {
+            fallback: value, ..
+        } => {
             filter_react_runtime_props_in_tree(value);
         }
         StyleSpread::Open { .. } => {}
@@ -1161,6 +1199,48 @@ pub fn style_tree_has_runtime_branch(tree: &StyleTree) -> bool {
     }
 }
 
+#[must_use]
+pub fn style_tree_depends_on_condition(tree: &StyleTree) -> bool {
+    match tree {
+        StyleTree::Ternary { .. }
+        | StyleTree::And { .. }
+        | StyleTree::Branches(_)
+        | StyleTree::OpenWithFallback { .. } => true,
+        StyleTree::Object(object) => {
+            has_conditional_spread(object)
+                || object
+                    .entries
+                    .iter()
+                    .any(|(_, value)| style_tree_depends_on_condition(value))
+        }
+        StyleTree::Array(items) => items.iter().any(style_tree_depends_on_condition),
+        StyleTree::Open { .. }
+        | StyleTree::String(_)
+        | StyleTree::Number(_)
+        | StyleTree::Bool(_)
+        | StyleTree::Null
+        | StyleTree::Token { .. } => false,
+    }
+}
+
+#[must_use]
+pub fn recipe_config_depends_on_condition(factory: &str, config: &StyleTree) -> bool {
+    let StyleTree::Object(object) = config else {
+        return style_tree_depends_on_condition(config);
+    };
+    has_conditional_spread(object)
+        || object.entries.iter().any(|(key, value)| {
+            (factory == "sva" || key != "base") && style_tree_depends_on_condition(value)
+        })
+}
+
+fn has_conditional_spread(object: &StyleObject) -> bool {
+    object
+        .spreads
+        .iter()
+        .any(|spread| !matches!(spread, StyleSpread::Open { .. }))
+}
+
 /// True when any leaf/`Open` value is present (including property-level `||` / `??`).
 #[must_use]
 pub fn style_tree_has_open_value(tree: &StyleTree) -> bool {
@@ -1308,6 +1388,7 @@ mod tests {
                 entries: Vec::new(),
                 spreads: vec![StyleSpread::OpenWithFallback {
                     fallback: StyleTree::String("red".into()),
+                    overridden: Vec::new(),
                 }],
             }),
             StyleTree::Object(StyleObject {

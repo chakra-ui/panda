@@ -605,3 +605,15 @@ fn skips_a_forwarded_css_prop_through_casts_raw_calls_and_defaults() {
     "};
     assert_snapshot!(dynamic_values(source, "app.tsx", &jsx_config()), @"");
 }
+
+#[test]
+fn a_factory_whose_versions_are_all_known_is_not_dynamic() {
+    let mut matchers = panda_matchers();
+    matchers.css = matcher("@panda/css", ["css", "keyframes"]);
+    let source = "import { css, keyframes } from '@panda/css';\ncss({ animationName: keyframes({ to: { opacity: a ? 0 : 1 } }) });\n";
+
+    assert_eq!(
+        dynamic_values(source, "a.tsx", &ExtractorConfig::new(matchers)),
+        ""
+    );
+}

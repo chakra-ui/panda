@@ -7,6 +7,7 @@ use crate::{
     StyleTree, TokenRef, dynamic_values,
     extract::VerboseFacts,
     matcher::member_display,
+    runtime_literals::runtime_literals,
     scope::flatten_static_member_path,
     source_refs::{StyleSourceOwner, StyleSourceOwnerKind, collect_object_source_refs},
     span_from_oxc,
@@ -19,6 +20,7 @@ use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
 use oxc_semantic::SymbolId;
 use oxc_span::GetSpan;
+use pandacss_shared::CssFactory;
 use rustc_hash::FxHashSet;
 use serde::Serialize;
 use std::borrow::Cow;
@@ -466,7 +468,7 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
 
         // Records the fold so the transform can pin the styles at this site.
         if let Some(resolver) = self.ctx.resolver {
-            resolver.resolve_imported_recipe_raw_call(call);
+            self.resolve_imported_raw(resolver, call);
             resolver.resolve_imported_recipe_call(call);
         }
 
@@ -493,7 +495,8 @@ impl<'a> Visit<'a> for Extractor<'_, '_, '_> {
             } else {
                 ProjectionRetention::Discard
             };
-            let (data, style_args) = project_style_args(style_args, retention);
+            let (data, style_args) =
+                self.project_call_args(category, &name, call, style_args, retention);
             let arg_spans = if retain {
                 call.arguments
                     .iter()
@@ -618,6 +621,52 @@ fn collect_call_source_facts(
 }
 
 impl Extractor<'_, '_, '_> {
+    fn mark_resolved_call(&mut self, call: &CallExpression<'_>) {
+        if let Some(verbose) = self.verbose.as_deref_mut() {
+            verbose.raw_call_spans.push(span_from_oxc(call.span));
+        }
+    }
+
+    fn resolve_imported_raw(
+        &mut self,
+        resolver: &crate::Resolver<'_, '_>,
+        call: &CallExpression<'_>,
+    ) {
+        resolver.resolve_imported_recipe_raw_call(call);
+        if resolver
+            .resolve_conditional_imported_raw_style_tree(call)
+            .is_some()
+        {
+            self.mark_resolved_call(call);
+        }
+    }
+
+    fn project_call_args(
+        &mut self,
+        category: MatchCategory,
+        name: &str,
+        call: &CallExpression<'_>,
+        style_args: Vec<Option<StyleTree>>,
+        retention: ProjectionRetention,
+    ) -> (Vec<Option<Literal>>, Vec<Option<StyleTree>>) {
+        let is_factory = category == MatchCategory::Css && CssFactory::from_name(name).is_some();
+        let conditional_arg = match style_args.first() {
+            Some(Some(tree)) if is_factory && !tree.is_static() => Some(tree),
+            _ => None,
+        };
+        let Some(tree) = conditional_arg else {
+            return project_style_args(style_args, retention);
+        };
+        let source = self.ctx.resolver.map(crate::Resolver::source_text);
+        let values = Literal::from_alternatives(runtime_literals(tree, source));
+        if values.is_some() {
+            self.mark_resolved_call(call);
+        }
+        let (mut data, style_args) = project_style_args(style_args, retention);
+        data[0] = values;
+        (data, style_args)
+    }
+
     fn jsx_recipe_identifier(
         &self,
         call: &CallExpression<'_>,

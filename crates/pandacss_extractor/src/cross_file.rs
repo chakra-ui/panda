@@ -30,7 +30,10 @@ use crate::Literal;
 use crate::deferred_value::DeferredValue;
 use crate::literal::expression_to_literal;
 use crate::pure_fn::{OwnedPureFn, lower_callable_expr, lower_function};
-use crate::style_tree::{into_project_literal, style_tree_has_open_value};
+use crate::style_tree::{
+    expression_to_style_tree, into_project_literal, recipe_config_depends_on_condition,
+    style_tree_depends_on_condition, style_tree_has_open_value,
+};
 use crate::{
     MatchCategory, MatchedImport, Matchers, TokenDictionary, collect_imports,
     extract::UnresolvedCrossFileDependency, imports::module_export_name, match_import_records,
@@ -59,6 +62,8 @@ pub struct ExportedRecipe {
     pub factory: String,
     /// Config object as authored.
     pub config: Literal,
+    pub depends_on_condition: bool,
+    pub stays_at_runtime: bool,
 }
 
 type FileExports = FxHashMap<String, ExportEntry>;
@@ -1059,8 +1064,16 @@ fn exported_recipe(
     };
     let factory = recipe_factory_name(&call.callee, matched)?;
     let arg = call.arguments.first()?.as_expression()?;
+    let tree = expression_to_style_tree(arg, Some(resolver));
     let config = expression_to_literal(arg, Some(resolver))?;
-    Some(ExportedRecipe { factory, config })
+    Some(ExportedRecipe {
+        depends_on_condition: tree.as_ref().is_some_and(style_tree_depends_on_condition),
+        stays_at_runtime: tree
+            .as_ref()
+            .is_some_and(|tree| recipe_config_depends_on_condition(&factory, tree)),
+        factory,
+        config,
+    })
 }
 
 /// Local name → (module specifier, imported name) for each value import, so `export { x }` of an

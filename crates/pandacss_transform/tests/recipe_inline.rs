@@ -1,6 +1,8 @@
 //! Inline `cva()` / `sva()` call transforms.
 
-use super::common::{project_with_jsx, project_with_jsx_and, transform, transform_with_project};
+use super::common::{
+    project_with_jsx, project_with_jsx_and, transform, transform_cross_file, transform_with_project,
+};
 use indoc::indoc;
 use insta::{assert_snapshot, assert_yaml_snapshot};
 use pandacss_transform::{TransformOptions, TransformOutput, TransformTargets, transform_source};
@@ -74,6 +76,59 @@ fn a_cva_variant_style_that_depends_on_a_runtime_value_keeps_its_runtime_call() 
 
         assert_eq!(transform("src/recipes.ts", &source).code, source);
     }
+}
+
+#[test]
+fn a_recipe_key_that_depends_on_a_condition_keeps_its_runtime_call() {
+    for config in [
+        "cva({ ...(cond && { base: { color: 'red' } }), variants: { size: { sm: { padding: '2px' } } } })",
+        "cva({ ...(cond ? { base: { color: 'red' } } : {}), variants: { size: { sm: { padding: '2px' } } } })",
+        "cva({ ...(config || { base: { color: 'red' } }), variants: { size: { sm: { padding: '2px' } } } })",
+        "cva({ base: { margin: '1px' }, ...(cond && { variants: { size: { sm: { padding: '2px' } } } }) })",
+        "cva({ variants: { size: { sm: { padding: '2px' }, ...(cond && { lg: { padding: '4px' } }) } } })",
+        "cva({ variants: { size: { sm: { padding: '2px', ...(cond && { color: 'red' }) } } } })",
+        "cva({ variants: { size: { sm: { padding: '2px' } } }, defaultVariants: { ...(cond && { size: 'sm' }) } })",
+        "sva({ slots: ['root'], ...(cond && { base: { root: { color: 'red' } } }) })",
+        "sva({ slots: ['root'], base: { root: { margin: '1px', ...(cond && { color: 'red' }) } } })",
+    ] {
+        let factory = &config[..3];
+        let source =
+            format!("import {{ {factory} }} from '@panda/css';\nexport const button = {config};\n");
+
+        assert_eq!(transform("src/recipes.ts", &source).code, source);
+    }
+}
+
+#[test]
+fn raw_on_a_conditional_recipe_keeps_its_runtime_call() {
+    let source = indoc! {r"
+        import { css, cva } from '@panda/css';
+        const button = cva({ base: { margin: '1px', ...(cond && { color: 'red' }) } });
+        export const cls = css(button.raw());
+    "};
+
+    assert_eq!(transform("src/recipes.ts", source).code, source);
+}
+
+#[test]
+fn an_imported_conditional_recipe_keeps_its_runtime_calls() {
+    let siblings = [(
+        "button.ts",
+        "import { cva } from '@panda/css';\nexport const button = cva({ ...(cond && { base: { color: 'red' } }), variants: { size: { sm: { padding: '2px' } } } });\n",
+    )];
+    let source = indoc! {r"
+        import { css } from '@panda/css';
+        import { button } from './button';
+        export const call = button({ size: 'sm' });
+        export const raw = css(button.raw({ size: 'sm' }));
+        export const nested = css({ _hover: button.raw({ size: 'sm' }) });
+        export const spread = css({ ...button.raw({ size: 'sm' }) });
+    "};
+
+    assert_eq!(
+        transform_cross_file("main.ts", source, &siblings).code,
+        source
+    );
 }
 
 #[test]

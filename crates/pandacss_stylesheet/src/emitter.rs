@@ -886,8 +886,7 @@ fn render_declaration_value<'a>(prop: &str, value: &'a Value) -> Option<Cow<'a, 
             .as_f64()
             .map(|f| Cow::Owned(numeric_value::format_number(prop, f))),
         Value::Bool(true) => Some(Cow::Borrowed("true")),
-        Value::Bool(false) => Some(Cow::Borrowed("false")),
-        Value::Null | Value::Object(_) | Value::Array(_) => None,
+        Value::Bool(false) | Value::Null | Value::Object(_) | Value::Array(_) => None,
     }
 }
 

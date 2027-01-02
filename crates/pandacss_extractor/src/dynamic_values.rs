@@ -263,7 +263,10 @@ fn collect_spread(spread: &StyleSpread, path: &mut Vec<String>, out: &mut Vec<Dy
             collect_spread_arm(consequent, path, out);
             collect_spread_arm(alternate, path, out);
         }
-        StyleSpread::And { value, .. } | StyleSpread::OpenWithFallback { fallback: value } => {
+        StyleSpread::And { value, .. }
+        | StyleSpread::OpenWithFallback {
+            fallback: value, ..
+        } => {
             collect_spread_arm(value, path, out);
         }
         StyleSpread::Open {
