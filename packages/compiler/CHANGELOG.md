@@ -1,5 +1,63 @@
 # @pandacss/compiler
 
+## 2.9.0
+
+### Patch Changes
+
+- b6d3277: Fix missing base styles when part of a JSX `css` prop is conditional, such as
+  `css={[{ p: '4' }, active && { p: '2' }]}`.
+- e62af23: Fix missing CSS when `keyframes()`, `positionTry()`, `viewTransition()` or a template string contains a
+  condition, like `keyframes({ to: { opacity: open ? 1 : 0 } })`.
+- e62af23: Fix `cva()` and `sva()` keys from a conditional spread always being applied when `transform: true`, like
+  `cva({ ...(ok && { base }), variants })`.
+- 4a98a3e: Fix missing CSS when a conditional spread sets a property that's also set elsewhere in the same object, like
+  `css({ fill: 'red', ...(ok && { fill: 'blue' }) })`. With `transform: true`, recipe variants and `keyframes()` calls
+  that depend on a condition now stay at runtime.
+- 5a53028: Fix the JSX `css` prop type rejecting `false`, `null`, `undefined` and nested arrays, so
+  `css={[base, active && styles]}` type-checks like it does in `css()`.
+- e00988e: Fix slow type-checking when you wrap components with `styled`, nest `styled` calls, or annotate a component
+  as `StyledComponent` in Preact.
+- f51aa50: Source transforms now preserve TypeScript generic type arguments on JSX elements instead of truncating them
+  at spaces or `>`.
+- ced1fad: Fix `transform: true` applying `inputCss` and other `*Css` props to the outer element. Elements with these
+  props now stay untransformed, so the component receives them.
+- ee8e35c: Fix styles lost at build time that the runtime keeps.
+
+  - `css({ color: 'red' }, { color: undefined })` keeps `red`. The same goes for `null`.
+  - `css.raw(a, b)` inside another style keeps both arguments.
+
+  With `transform: true`:
+
+  - `<Box css={{ color: props.color, bg: 'red' }} />` no longer drops `color`.
+  - `css.raw(a, active && b)` no longer ignores the condition.
+  - `css({ backgroundColor: active ? 'red' : 'blue', bg: 'green' })` resolves to `green`.
+
+- d783928: Fix `transform: true` keeping overridden classes when conditional styles overlap, such as
+  `css={[a && { p: '4' }, b && { p: '2' }]}`.
+- 72c170b: Fix `transform: true` keeping styles that a `cva` or `sva` variant replaces. When the base sets
+  `padding: { base: '4', md: '8' }` and a variant sets `padding: '2'`, the `md` value no longer applies. Likewise, a
+  variant with `padding: { md: '8' }` replaces a base of `padding: '4'`, matching the runtime.
+- 95b53ef: Fix Solid 2 `styled` and pattern components re-creating their children, and losing typed text, when a spread
+  prop changes.
+- edc5643: Add `textDecorationInset` to the generated types, and update the bundled CSS types to `csstype` 3.2.4.
+
+  ```ts
+  css({ textDecoration: 'underline', textDecorationInset: '2px' })
+  ```
+
+  With `strictTokens` or `strictPropertyValues`, `columnRuleStyle` now only accepts valid line styles, like
+  `borderTopStyle`.
+
+- 2cdffa1: Stop showing `panda_call_unextractable` warnings for code you didn't write. With `transform: true` and a
+  `designSystem`, Panda no longer checks the design system's generated files, such as `cva.js` and `sva.js`. You still
+  get warnings for your own code and the design system's components.
+- Updated dependencies [5a53028]
+- Updated dependencies [edc5643]
+- Updated dependencies [2cdffa1]
+  - @pandacss/types@2.9.0
+  - @pandacss/config@2.9.0
+  - @pandacss/compiler-shared@2.9.0
+
 ## 2.8.0
 
 ### Patch Changes

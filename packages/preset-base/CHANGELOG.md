@@ -1,5 +1,20 @@
 # @pandacss/preset-base
 
+## 2.9.0
+
+### Patch Changes
+
+- 2aabb63: Fix `gridItem` losing its span when you combine `colSpan` with `colStart`, or `rowSpan` with `rowStart`.
+  `null` in a responsive array now skips that breakpoint, `colSpan: '1 / -1'` covers the full width, and TypeScript
+  accepts `auto` in all span, start and end props.
+
+  Span class names change, for example from `grid-c_span_2` to `grid-c_span_2_/_span_2`. Update any snapshots or
+  selectors that use the old names.
+
+- Updated dependencies [5a53028]
+- Updated dependencies [edc5643]
+  - @pandacss/types@2.9.0
+
 ## 2.8.0
 
 ### Patch Changes

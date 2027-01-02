@@ -1,6 +1,6 @@
 {
   "name": "@pandacss/dev",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "User-facing Panda CSS development package",
   "type": "module",
   "main": "./dist/index.js",

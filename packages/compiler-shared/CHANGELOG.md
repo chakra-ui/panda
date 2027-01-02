@@ -1,5 +1,13 @@
 # @pandacss/compiler-shared
 
+## 2.9.0
+
+### Patch Changes
+
+- Updated dependencies [5a53028]
+- Updated dependencies [edc5643]
+  - @pandacss/types@2.9.0
+
 ## 2.8.0
 
 ### Patch Changes
