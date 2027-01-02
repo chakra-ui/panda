@@ -122,6 +122,7 @@ Target `@chakra-ui/styled-system` exports:
   "exports": {
     "./css": "./css/index.js",
     "./css/*": "./css/*.js",
+    "./helpers": "./helpers.js",
     "./recipes": "./recipes/index.js",
     "./recipes/*": "./recipes/*.js",
     "./patterns": "./patterns/index.js",
@@ -536,6 +537,11 @@ Panda should diagnose:
 2. How much of `panda.components.json` can be generated from Chakra source conventions?
 3. What static CSS/safelist syntax is required for dynamic Chakra props?
 4. Should `panda codegen --update-tsconfig` preserve comments and formatting in common `tsconfig.json` shapes?
+5. How should Panda support a runtime that lives in a separate package? With `designSystem: '@chakra-ui/react'`, overlay
+   codegen reads `css` from the manifest's `importMap`, but always takes `helpers` from `@chakra-ui/react` and checks
+   that package's exports. Apps would likely get `design_system_export_missing`. Proposed: resolve `helpers` and the
+   export check from the package `importMap` points to, as the
+   [source transform](./transformer/README.md#generated-files-are-never-transformed) already does.
 
 ## Definition of Done
 
