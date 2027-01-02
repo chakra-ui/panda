@@ -201,11 +201,14 @@ const gridItem = definePattern({
   },
   transform(props, { map }) {
     const { colSpan, rowSpan, colStart, rowStart, colEnd, rowEnd, ...rest } = props
-    // Set both lines, so the span survives when colStart or rowStart replaces the first one
-    const spanFn = (v: string) => (v === 'auto' ? v : `span ${v} / span ${v}`)
+    // colStart and rowStart replace the first line, so the span has to be on the second one too
+    const spanFn = (start: unknown) => (v: string) => {
+      if (v === 'auto') return v
+      return start != null ? `span ${v} / span ${v}` : `span ${v}`
+    }
     return {
-      gridColumn: colSpan != null ? map(colSpan, spanFn) : undefined,
-      gridRow: rowSpan != null ? map(rowSpan, spanFn) : undefined,
+      gridColumn: colSpan != null ? map(colSpan, spanFn(colStart)) : undefined,
+      gridRow: rowSpan != null ? map(rowSpan, spanFn(rowStart)) : undefined,
       gridColumnStart: colStart,
       gridColumnEnd: colEnd,
       gridRowStart: rowStart,
