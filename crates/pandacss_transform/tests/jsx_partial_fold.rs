@@ -1,6 +1,8 @@
 //! Folding static styles past an opaque rest-props spread.
 
-use super::common::{transform_jsx, transform_jsx_for_framework, transform_jsx_with_helper};
+use super::common::{
+    assert_reparses, transform_jsx, transform_jsx_for_framework, transform_jsx_with_helper,
+};
 use indoc::indoc;
 use insta::assert_snapshot;
 
@@ -169,4 +171,26 @@ fn the_partial_fold_reads_the_spread_class_name_defensively() {
     import { styled } from '@panda/jsx';
     export const El = ({ ...props }) => <styled.div {...props} className={__pcx('color_red', props?.className)} />;
     ");
+}
+
+#[test]
+fn partial_fold_preserves_type_arguments_on_a_generic_component() {
+    let source = indoc! {r#"
+        import { styled } from '@panda/jsx';
+        type Item = { id: string };
+        export const El = ({ ...props }) => <styled.div<Item> {...props} color="red" />;
+        export const Btn = ({ ...props }) => <styled.button<Item, Array<string>> {...props} color="red">Go</styled.button>;
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert!(output.changed);
+    assert_snapshot!(output.code, @"
+    import { cx as __pcx } from '@pandacss-internal/css';
+    import { styled } from '@panda/jsx';
+    type Item = { id: string };
+    export const El = ({ ...props }) => <styled.div<Item> {...props} className={__pcx('color_red', props?.className)} />;
+    export const Btn = ({ ...props }) => <styled.button<Item, Array<string>> {...props} className={__pcx('color_red', props?.className)}>Go</styled.button>;
+    ");
+    assert_reparses(&output.code);
 }

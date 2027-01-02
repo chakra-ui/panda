@@ -1,8 +1,8 @@
 //! Element-level JSX rewriting: tag selection, the `as` prop, and closing tags.
 
 use super::common::{
-    project_with_jsx, transform_jsx, transform_jsx_with_project, transform_panda_jsx,
-    transform_panda_jsx_patterns, transform_with_project,
+    assert_reparses, project_with_jsx, transform_jsx, transform_jsx_with_project,
+    transform_panda_jsx, transform_panda_jsx_patterns, transform_with_project,
 };
 use indoc::indoc;
 use insta::assert_snapshot;
@@ -316,4 +316,40 @@ fn dollar_prefixed_as_identifier_is_preserved_as_a_component() {
 
     assert!(output.changed);
     assert_snapshot!(output.code, @r#"export const el = <$Component className="color_red" />;"#);
+}
+
+#[test]
+fn preserves_type_arguments_when_as_rewrites_to_a_component() {
+    let source = indoc! {r#"
+        import { Box } from '@panda/jsx';
+        type Item = { id: string };
+        export const el = <Box<Item> as={GenericList} color="red">items</Box>;
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert!(output.changed);
+    assert_snapshot!(output.code, @r#"
+    type Item = { id: string };
+    export const el = <GenericList<Item> className="color_red">items</GenericList>;
+    "#);
+    assert_reparses(&output.code);
+}
+
+#[test]
+fn drops_type_arguments_when_rewriting_to_an_intrinsic_element() {
+    let source = indoc! {r#"
+        import { Box } from '@panda/jsx';
+        type Item = { id: string };
+        export const el = <Box<Item> color="red" />;
+    "#};
+
+    let output = transform_jsx("src/app.tsx", source);
+
+    assert!(output.changed);
+    assert_snapshot!(output.code, @r#"
+    type Item = { id: string };
+    export const el = <div className="color_red" />;
+    "#);
+    assert_reparses(&output.code);
 }
